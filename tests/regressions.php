@@ -262,4 +262,16 @@ return [
         $same(PHP_INT_MAX, (new ExponentialBackoff(2, PHP_INT_MAX, PHP_FLOAT_MAX))->delayFor(2));
         $same(PHP_INT_MAX, (new ExponentialBackoff(1, PHP_INT_MAX, 1.0000000000000002))->delayFor(PHP_INT_MAX));
     },
+    'fractional growth respects the exact integer cap rather than its rounded float representation' => static function (callable $same): void {
+        // 1.25 = 5/4 exactly. The expected product is independently
+        // calculated in integer arithmetic and is exactly representable.
+        $initial = PHP_INT_SIZE === 8 ? 7205759403792800 : 800;
+        $product = intdiv($initial, 4) * 5;
+        foreach ([$product - 1, $product, $product + 1, $product + 2, PHP_INT_MAX] as $cap) {
+            $expected = min($product, $cap);
+            $backoff = new ExponentialBackoff($initial, $cap, 1.25);
+            $same($expected, $backoff->delayFor(2));
+            $same($expected, $backoff->nextDelay($initial));
+        }
+    },
 ];

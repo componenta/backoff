@@ -75,7 +75,13 @@ final readonly class ExponentialBackoff implements BackoffInterface
         // saturates before any conversion to int. Exponent 1 is a direct step.
         $value = (float) $initial * ($factor ** $exponent);
 
-        return $value >= (float) $maximum ? $maximum : (int) $value;
+        // Guard the cast against the integer type's upper bound, not the
+        // configured cap: a cap above 2^53 may round down as a float.
+        if ($value >= (float) PHP_INT_MAX) {
+            return $maximum;
+        }
+
+        return min($maximum, (int) $value);
     }
 
     private static function multiply(int $value, int $factor, int $maximum): int

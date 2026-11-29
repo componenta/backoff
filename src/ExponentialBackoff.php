@@ -70,28 +70,12 @@ final readonly class ExponentialBackoff implements BackoffInterface
             return $interval;
         }
 
-        // Both operands are bounded by the float representation of PHP_INT_MAX,
-        // so their product is finite. Compare after multiplying: a division-based
-        // precheck can round to the cap when the product is still below it.
-        $limit = (float) $maximum;
-        $value = (float) $initial;
-        $factor = min($factor, $limit);
-        while ($exponent > 0) {
-            if (($exponent & 1) === 1) {
-                $value *= $factor;
-                if ($value >= $limit) {
-                    return $maximum;
-                }
-            }
-            $exponent = intdiv($exponent, 2);
-            if ($exponent > 0) {
-                $factor = min($limit, $factor * $factor);
-            }
-        }
+        // Native exponentiation avoids the rounding drift of repeatedly
+        // squaring fractional factors. Positive overflow yields +INF, which
+        // saturates before any conversion to int. Exponent 1 is a direct step.
+        $value = (float) $initial * ($factor ** $exponent);
 
-        // At least one multiplication was performed and every product reaching
-        // the cap returned above. The remaining value is safe to cast.
-        return (int) $value;
+        return $value >= (float) $maximum ? $maximum : (int) $value;
     }
 
     private static function multiply(int $value, int $factor, int $maximum): int

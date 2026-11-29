@@ -238,4 +238,28 @@ return [
         $same(105, (new ExponentialBackoff(1, 105, 10.25))->delayFor(3));
         $same(100, (new ExponentialBackoff(1, 105, 10.0))->delayFor(3));
     },
+    'fractional growth near one preserves adjacent interval order and numerical accuracy' => static function (callable $same): void {
+        if (PHP_INT_SIZE !== 8) {
+            $strategy = new ExponentialBackoff(1, PHP_INT_MAX, 1.0000000000000002);
+            $same(1, $strategy->delayFor(2));
+            $same(1, $strategy->delayFor(PHP_INT_MAX));
+            return;
+        }
+
+        $strategy = new ExponentialBackoff(2273142132684147935, 7891374457335287692, 1.0000000000000002);
+        $ordinal = 137438953472;
+        $before = $strategy->delayFor($ordinal);
+        $after = $strategy->delayFor($ordinal + 1);
+        $same(true, $after >= $before);
+
+        // Independent 100-decimal-digit reference for the exact binary64 factor
+        // 1 + 2^-52. Allow a few ULPs for conversion, power and multiplication.
+        $same(true, abs($before - 2273211504535295907) <= 1024);
+        $same(true, abs($after - 2273211504535296412) <= 1024);
+        $same($before, $strategy->delayFor($ordinal));
+
+        // Positive floating-point overflow must saturate rather than wrap.
+        $same(PHP_INT_MAX, (new ExponentialBackoff(2, PHP_INT_MAX, PHP_FLOAT_MAX))->delayFor(2));
+        $same(PHP_INT_MAX, (new ExponentialBackoff(1, PHP_INT_MAX, 1.0000000000000002))->delayFor(PHP_INT_MAX));
+    },
 ];

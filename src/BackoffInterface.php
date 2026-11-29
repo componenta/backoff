@@ -13,6 +13,7 @@ interface BackoffInterface
      * other state; identical ordinals need not produce identical results.
      *
      * @throws \InvalidArgumentException If the ordinal is less than one.
+     * @throws \UnexpectedValueException If a collaborator violates its result contract.
      */
     public function delayFor(int $retryOrdinal): int;
 }

@@ -28,12 +28,13 @@ return [
                 $same(true, $calculate($strategy, $ordinal) >= 0);
             }
             foreach ([0, -1, PHP_INT_MIN] as $ordinal) {
+                $error = null;
                 try {
                     $calculate($strategy, $ordinal);
-                    throw new LogicException('Invalid ordinal was accepted.');
-                } catch (InvalidArgumentException) {
-                    $same(true, true);
+                } catch (Throwable $failure) {
+                    $error = $failure;
                 }
+                $same(true, $error instanceof InvalidArgumentException);
             }
         }
     },
@@ -96,6 +97,11 @@ return [
     },
     'integer growth and percentage bounds remain exact at legacy float precision boundaries' => static function (callable $same): void {
         if (PHP_INT_SIZE !== 8) {
+            $start = intdiv(PHP_INT_MAX, 3);
+            $backoff = new ExponentialBackoff($start, PHP_INT_MAX, 3.0);
+            $same($start * 3, $backoff->delayFor(2));
+            $same($start * 3, $backoff->nextDelay($start));
+            $same(PHP_INT_MAX, $backoff->delayFor(3));
             return;
         }
 

@@ -58,6 +58,7 @@ The library does not define retry limits, exception classification, sleeping, ti
 
 ```sh
 php tests/run.php          # dependency-free contract suite
+python3 tests/oracle/verify.py  # independent arithmetic oracle; Python 3 standard library
 composer install
 composer check             # same contract scenarios through Pest + PHPStan
 composer coverage          # 95% minimum line coverage; PCOV or Xdebug required
@@ -66,3 +67,5 @@ composer bench
 ```
 
 The standalone and Pest runners execute the same named cases with strict equality; duplicate names across case files are rejected. The standalone runner treats reported PHP warnings and notices as failures. Arithmetic reference vectors are independent of the implementation, and jitter is tested by enumerating deterministic draws rather than using statistical or wall-clock timing assertions.
+
+The independent oracle runs in CI on both supported PHP versions, derives the integer range from PHP, uses a fixed input seed and Python arbitrary-precision integer and rational arithmetic, and checks exact callback bounds and results. Fractional reference cases are restricted to exactly representable intermediate powers and products to avoid rejecting documented floating-point rounding. Python is a development-only tool; the package and its ordinary PHP tests do not require it.

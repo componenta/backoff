@@ -26,6 +26,7 @@ jobs:
           tools: composer:v2
           coverage: pcov
       - run: php tests/run.php
+      - run: python3 tests/oracle/verify.py
       - run: composer validate --strict
       - run: composer update --no-interaction --prefer-dist --no-progress
       - run: composer audit --no-interaction

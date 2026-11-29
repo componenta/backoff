@@ -56,6 +56,8 @@ The library does not define retry limits, exception classification, sleeping, ti
 php tests/run.php          # dependency-free contract suite
 composer install
 composer check             # same contract scenarios through Pest + PHPStan
+composer coverage          # 95% minimum line coverage; PCOV or Xdebug required
+composer mutate            # mutation testing of all source classes
 composer bench
 ```
 

@@ -21,7 +21,12 @@
         "test:standalone": "@php tests/run.php",
         "analyse": "@php vendor/bin/phpstan analyse src --level=max --no-progress",
         "bench": "@php vendor/bin/phpbench run --report=aggregate",
-        "check": ["@test", "@analyse"]
+        "check": [
+            "@test",
+            "@analyse"
+        ],
+        "coverage": "@php vendor/bin/pest --configuration=phpunit.xml.dist --coverage --min=95",
+        "mutate": "@php vendor/bin/pest --configuration=phpunit.xml.dist --mutate --everything --parallel"
     },
     "config": {
         "sort-packages": true,

@@ -1,0 +1,43 @@
+{
+    "name": "componenta/backoff",
+    "description": "Composable bounded retry delays and jitter strategies",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4"
+    },
+    "require-dev": {
+        "pestphp/pest": "^4.0",
+        "phpbench/phpbench": "^1.7",
+        "phpstan/phpstan": "^2.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "Componenta\\Backoff\\": "src/"
+        }
+    },
+    "scripts": {
+        "test": "@php vendor/bin/pest --configuration=phpunit.xml.dist",
+        "test:standalone": "@php tests/run.php",
+        "analyse": "@php vendor/bin/phpstan analyse src --level=max --no-progress",
+        "bench": "@php vendor/bin/phpbench run --report=aggregate",
+        "check": ["@test", "@analyse"]
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        },
+        "audit": {
+            "ignore-abandoned": {
+                "doctrine/annotations": "Transitive development-only PHPBench dependency; benchmarks use PHP attributes. Security advisory checks remain enabled."
+            }
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "1.0.x-dev"
+        }
+    },
+    "minimum-stability": "stable"
+}

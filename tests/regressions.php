@@ -145,4 +145,75 @@ return [
         }
         $same(true, $error instanceof UnexpectedValueException);
     },
+    'linear delay reaches a cap exactly one millisecond above its initial value' => static function (callable $same): void {
+        $backoff = new LinearBackoff(9, 1, 10);
+        $same([9, 10, 10], array_map($backoff->delayFor(...), [1, 2, 3]));
+    },
+    'the first exponential interval preserves the original integer even for fractional growth' => static function (callable $same): void {
+        $backoff = new ExponentialBackoff(PHP_INT_MAX - 1, PHP_INT_MAX, 1.5);
+        $same(PHP_INT_MAX - 1, $backoff->delayFor(1));
+        $same(PHP_INT_MAX, $backoff->delayFor(2));
+        $same(PHP_INT_MAX, $backoff->nextDelay(PHP_INT_MAX - 1));
+    },
+    'a multiplier at the floating representation of PHP_INT_MAX saturates without an unsafe integer cast' => static function (callable $same): void {
+        $backoff = new ExponentialBackoff(1, PHP_INT_MAX, (float) PHP_INT_MAX);
+        $same(1, $backoff->delayFor(1));
+        $same(PHP_INT_MAX, $backoff->delayFor(2));
+        $same(PHP_INT_MAX, $backoff->nextDelay(1));
+        $same(PHP_INT_MAX, $backoff->delayFor(PHP_INT_MAX));
+    },
+    'symmetric jitter defaults to 25 percent and uses exact percentage bounds' => static function (callable $same): void {
+        $bounds = [];
+        $upper = static function (int $min, int $max) use (&$bounds): int {
+            $bounds = [$min, $max];
+            return $max;
+        };
+        $same(125, (new SymmetricJitter(randomInt: $upper))->apply(100, 200));
+        $same([-25, 25], $bounds);
+
+        foreach ([0, 1, 25, 33, 50, 99, 100] as $percentage) {
+            $jitter = new SymmetricJitter($percentage, $upper);
+            foreach ([1, 3, 99, 100, 101, 199, 200] as $delay) {
+                $radius = intdiv($delay * $percentage, 100);
+                $same($delay + $radius, $jitter->apply($delay, 400));
+                $same([-$radius, $radius], $bounds);
+            }
+        }
+    },
+    'zero underlying delay is valid with both zero and positive decorator caps' => static function (callable $same): void {
+        $calls = [];
+        $random = static function (int $min, int $max) use (&$calls): int {
+            $calls[] = [$min, $max];
+            return $min;
+        };
+        foreach ([0, 10] as $cap) {
+            $backoff = new JitteredBackoff(new FixedBackoff(0), new FullJitter($random), $cap);
+            $same(0, $backoff->delayFor(1));
+        }
+        $same([[0, 0], [0, 0]], $calls);
+    },
+    'a random source cannot invalidate its original bounds by changing its arguments' => static function (callable $same): void {
+        $random = static function (int &$min, int &$max): int {
+            $min = 100;
+            $max = 100;
+            return 5;
+        };
+        $same(5, (new FullJitter($random))->apply(10, 10));
+    },
+    'decorator propagates a jitter failure unchanged' => static function (callable $same): void {
+        $failure = new RuntimeException('jitter failure');
+        $jitter = new class($failure) implements JitterInterface {
+            public function __construct(private RuntimeException $failure) {}
+            public function apply(int $delayMilliseconds, int $maximumDelayMilliseconds): int {
+                throw $this->failure;
+            }
+        };
+        $error = null;
+        try {
+            (new JitteredBackoff(new FixedBackoff(5), $jitter, 10))->delayFor(1);
+        } catch (RuntimeException $e) {
+            $error = $e;
+        }
+        $same($failure, $error);
+    },
 ];

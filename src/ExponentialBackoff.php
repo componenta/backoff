@@ -70,25 +70,28 @@ final readonly class ExponentialBackoff implements BackoffInterface
             return $interval;
         }
 
-        // A fractional factor uses native float precision, with bounded work and
-        // saturation before any unsafe float-to-int conversion.
+        // Both operands are bounded by the float representation of PHP_INT_MAX,
+        // so their product is finite. Compare after multiplying: a division-based
+        // precheck can round to the cap when the product is still below it.
         $limit = (float) $maximum;
         $value = (float) $initial;
         $factor = min($factor, $limit);
         while ($exponent > 0) {
             if (($exponent & 1) === 1) {
-                if ($value >= $limit / $factor) {
+                $value *= $factor;
+                if ($value >= $limit) {
                     return $maximum;
                 }
-                $value *= $factor;
             }
             $exponent = intdiv($exponent, 2);
             if ($exponent > 0) {
-                $factor = $factor >= $limit / $factor ? $limit : $factor * $factor;
+                $factor = min($limit, $factor * $factor);
             }
         }
 
-        return $value >= $limit ? $maximum : (int) $value;
+        // At least one multiplication was performed and every product reaching
+        // the cap returned above. The remaining value is safe to cast.
+        return (int) $value;
     }
 
     private static function multiply(int $value, int $factor, int $maximum): int

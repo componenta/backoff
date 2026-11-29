@@ -216,4 +216,26 @@ return [
         }
         $same($failure, $error);
     },
+    'fractional products just below the cap are not prematurely saturated' => static function (callable $same): void {
+        // The division 8 / 1.5999999999999999 rounds to 5, whereas the product
+        // is 7.999999999999999. Per-step and ordinal growth must return 7.
+        $below = new ExponentialBackoff(5, 8, 1.5999999999999999);
+        $same(7, $below->delayFor(2));
+        $same(7, $below->nextDelay(5));
+
+        // The same rounding issue occurs while squaring an exponent factor.
+        $squared = new ExponentialBackoff(1, 105, 10.246950765959598);
+        $same(104, $squared->delayFor(3));
+        $same(105, $squared->delayFor(4));
+
+        // Negative controls: exact boundary, overflow of the cap and a
+        // nearby integral factor retain their expected results.
+        foreach ([1.6, 1.6000000000000003] as $factor) {
+            $atOrAbove = new ExponentialBackoff(5, 8, $factor);
+            $same(8, $atOrAbove->delayFor(2));
+            $same(8, $atOrAbove->nextDelay(5));
+        }
+        $same(105, (new ExponentialBackoff(1, 105, 10.25))->delayFor(3));
+        $same(100, (new ExponentialBackoff(1, 105, 10.0))->delayFor(3));
+    },
 ];

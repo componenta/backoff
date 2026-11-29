@@ -26,7 +26,7 @@
             "@analyse"
         ],
         "coverage": "@php vendor/bin/pest --configuration=phpunit.xml.dist --coverage --min=95",
-        "mutate": "@php vendor/bin/pest --configuration=phpunit.xml.dist --mutate --everything --parallel"
+        "mutate": "@php vendor/bin/pest --configuration=phpunit.xml.dist --mutate --everything --parallel --min=90"
     },
     "config": {
         "sort-packages": true,

@@ -61,7 +61,7 @@ php tests/run.php          # dependency-free contract suite
 composer install
 composer check             # same contract scenarios through Pest + PHPStan
 composer coverage          # 95% minimum line coverage; PCOV or Xdebug required
-composer mutate            # mutation testing of all source classes
+composer mutate            # mutation testing of all source classes, minimum score 90%
 composer bench
 ```
 

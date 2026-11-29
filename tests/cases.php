@@ -23,7 +23,7 @@ $failure = static function (callable $call): Throwable {
 $min = static fn (int $min, int $max): int => $min;
 $max = static fn (int $min, int $max): int => $max;
 
-return [
+$cases = [
     'fixed and linear sequences, zero and cap' => static function (callable $same): void {
         $same([25, 25, 25], array_map((new FixedBackoff(25))->delayFor(...), [1, 2, PHP_INT_MAX]));
         $same([10, 17, 24, 25, 25], array_map((new LinearBackoff(10, 7, 25))->delayFor(...), [1, 2, 3, 4, PHP_INT_MAX]));
@@ -57,7 +57,12 @@ return [
         $same(PHP_INT_MAX - 1, (new ExponentialBackoff(intdiv(PHP_INT_MAX, 2), PHP_INT_MAX))->delayFor(2));
         $same(PHP_INT_MAX, (new ExponentialBackoff(PHP_INT_MAX - 1, PHP_INT_MAX, 1.5))->delayFor(2));
         $same(1000, (new ExponentialBackoff(2, 1000, PHP_FLOAT_MAX))->delayFor(2));
-        $same(1000, (new ExponentialBackoff(2, 1000, 1.0000000000000002))->delayFor(PHP_INT_MAX));
+        // At the 32-bit maximum ordinal, this factor is still too close to
+        // one for the interval to grow by a whole millisecond.
+        $same(2, (new ExponentialBackoff(2, 1000, 1.0000000000000002))->delayFor(2147483647));
+        if (PHP_INT_SIZE === 8) {
+            $same(1000, (new ExponentialBackoff(2, 1000, 1.0000000000000002))->delayFor(PHP_INT_MAX));
+        }
         $same(0, (new ExponentialBackoff(0, PHP_INT_MAX))->delayFor(PHP_INT_MAX));
         $same(0, (new ExponentialBackoff(5, 0))->delayFor(PHP_INT_MAX));
         $same(4, (new ExponentialBackoff(5, 4))->delayFor(PHP_INT_MAX));
@@ -153,7 +158,16 @@ return [
             }
         }
     },
-    ...require __DIR__ . '/regressions.php',
-    ...require __DIR__ . '/contracts.php',
-    ...require __DIR__ . '/properties.php',
 ];
+
+foreach (['regressions.php', 'contracts.php', 'properties.php'] as $file) {
+    $additional = require __DIR__ . '/' . $file;
+    $duplicates = array_intersect_key($cases, $additional);
+    if ($duplicates !== []) {
+        throw new LogicException('Duplicate test case: ' . array_key_first($duplicates));
+    }
+
+    $cases += $additional;
+}
+
+return $cases;

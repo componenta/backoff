@@ -65,4 +65,4 @@ composer mutate            # mutation testing of all source classes, minimum sco
 composer bench
 ```
 
-The standalone and Pest runners execute the same named cases with strict equality; no statistical or wall-clock timing assertions are used.
+The standalone and Pest runners execute the same named cases with strict equality; duplicate names across case files are rejected. The standalone runner treats reported PHP warnings and notices as failures. Arithmetic reference vectors are independent of the implementation, and jitter is tested by enumerating deterministic draws rather than using statistical or wall-clock timing assertions.

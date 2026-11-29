@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Componenta\Backoff\BackoffInterface;
 use Componenta\Backoff\EqualJitter;
+use Componenta\Backoff\ExponentialBackoff;
 use Componenta\Backoff\FixedBackoff;
 use Componenta\Backoff\FullJitter;
 use Componenta\Backoff\JitterInterface;
@@ -44,9 +45,19 @@ return [
         ];
         foreach ($scenarios as [$jitter, $delay, $cap, $minimum, $maximum, $expected]) {
             $counts = [];
+            // The ordered expansion of the reference histogram also checks
+            // each draw-to-result mapping, not just aggregate frequencies.
+            $reference = [];
+            foreach ($expected as $value => $count) {
+                for ($i = 0; $i < $count; ++$i) {
+                    $reference[] = $value;
+                }
+            }
+
             for ($draw = $minimum; $draw <= $maximum; ++$draw) {
                 $value = $jitter->apply($delay, $cap);
                 $same([$minimum, $maximum], $bounds);
+                $same($reference[$draw - $minimum], $value);
                 $counts[$value] = ($counts[$value] ?? 0) + 1;
             }
             ksort($counts);
@@ -121,5 +132,52 @@ return [
         $same(2, $innerResult);
         $same(5, $jitter->apply(5, 20));
         $same(2, $innerResult);
+    },
+    'large integer powers agree with independently calculated exact reference values' => static function (callable $same): void {
+        // Values calculated using arbitrary-precision integer arithmetic,
+        // independent of PHP's exponentiation and the implementation's cap logic.
+        $vectors = [
+            [1, 3, 20, 1162261467],
+            [3, 7, 11, 847425747],
+            [1, 17, 8, 410338673],
+            [1, 2147483647, 2, 2147483647],
+        ];
+
+        if (PHP_INT_SIZE === 8) {
+            $vectors[] = [3, 3, 39, 4052555153018976267];
+            $vectors[] = [17, 5, 25, 1013278961181640625];
+            $vectors[] = [9007199254740993, 31, 2, 279223176896970783];
+            $vectors[] = [1, 9007199254740993, 2, 9007199254740993];
+        }
+
+        foreach ($vectors as [$initial, $factor, $ordinal, $expected]) {
+            // The integral float path has the same contract whenever the
+            // factor itself is exactly representable as a float.
+            $multipliers = [$factor];
+            if ($factor <= 2147483647) {
+                $multipliers[] = (float) $factor;
+            }
+
+            $caps = [$expected - 1, $expected, PHP_INT_MAX];
+            if ($expected < PHP_INT_MAX) {
+                $caps[] = $expected + 1;
+            }
+
+            foreach ($multipliers as $multiplier) {
+                foreach (array_unique($caps) as $cap) {
+                    $backoff = new ExponentialBackoff($initial, $cap, $multiplier);
+                    $same(min($expected, $cap), $backoff->delayFor($ordinal));
+
+                    // A cap close to the reference value must be reached by
+                    // the next interval. Do not assume the largest cap is reached.
+                    if ($cap <= $expected || ($expected < PHP_INT_MAX && $cap === $expected + 1)) {
+                        $same($cap, $backoff->delayFor($ordinal + 1));
+                    }
+                    if ($ordinal === 2) {
+                        $same(min($expected, $cap), $backoff->nextDelay($initial));
+                    }
+                }
+            }
+        }
     },
 ];

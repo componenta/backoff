@@ -12,7 +12,7 @@ final readonly class ExponentialBackoff implements BackoffInterface
     public function __construct(
         private int $initialDelayMilliseconds,
         private int $maximumDelayMilliseconds,
-        private float $multiplier = 2.0,
+        private int|float $multiplier = 2.0,
     ) {
         Bounds::nonNegative($initialDelayMilliseconds);
         Bounds::nonNegative($maximumDelayMilliseconds);
@@ -45,12 +45,12 @@ final readonly class ExponentialBackoff implements BackoffInterface
     {
         $maximum = $this->maximumDelayMilliseconds;
         $factor = $this->multiplier;
-        if ($exponent === 0 || $initial === 0 || $initial === $maximum || $factor === 1.0) {
+        if ($exponent === 0 || $initial === 0 || $initial === $maximum || $factor == 1) {
             return $initial;
         }
 
         // Integral factors use exact, saturating integer arithmetic.
-        if ($factor < (float) PHP_INT_MAX && floor($factor) === $factor) {
+        if (is_int($factor) || ($factor < (float) PHP_INT_MAX && floor($factor) === $factor)) {
             $integerFactor = (int) $factor;
             $interval = $initial;
             while ($exponent > 0) {

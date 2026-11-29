@@ -153,4 +153,5 @@ return [
             }
         }
     },
+    ...require __DIR__ . '/regressions.php',
 ];

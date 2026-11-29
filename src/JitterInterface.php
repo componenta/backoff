@@ -7,9 +7,12 @@ namespace Componenta\Backoff;
 interface JitterInterface
 {
     /**
-     * Return a delay in milliseconds between zero and the supplied maximum (inclusive).
+     * Apply a jitter policy to an already bounded delay in milliseconds.
+     * Both inputs must be non-negative and delay must not exceed maximum.
+     * The result must be between zero and maximum (inclusive); it may be
+     * above or below the input delay. Repeatability is not guaranteed.
+     *
      * @throws \InvalidArgumentException Unless 0 <= delay <= maximum.
-     * @throws \UnexpectedValueException If the random source violates its contract.
      */
     public function apply(int $delayMilliseconds, int $maximumDelayMilliseconds): int;
 }

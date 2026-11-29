@@ -21,6 +21,14 @@ final readonly class SymmetricJitter implements JitterInterface
         $this->random = new RandomRange($randomInt);
     }
 
+    /**
+     * A zero base delay returns zero without consulting the random source.
+     * A positive delay samples once, even if the offset range is a singleton.
+     * Callback exceptions propagate unchanged; callback-owned state is shared.
+     *
+     * @throws \InvalidArgumentException Unless 0 <= delay <= maximum.
+     * @throws \UnexpectedValueException If the random source returns an invalid result.
+     */
     public function apply(int $delayMilliseconds, int $maximumDelayMilliseconds): int
     {
         Bounds::jitter($delayMilliseconds, $maximumDelayMilliseconds);

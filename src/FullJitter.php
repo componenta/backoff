@@ -17,6 +17,13 @@ final readonly class FullJitter implements JitterInterface
         $this->random = new RandomRange($randomInt);
     }
 
+    /**
+     * Consult the random source once, even for a singleton interval.
+     * Callback exceptions propagate unchanged; callback-owned state is shared.
+     *
+     * @throws \InvalidArgumentException Unless 0 <= delay <= maximum.
+     * @throws \UnexpectedValueException If the random source returns an invalid result.
+     */
     public function apply(int $delayMilliseconds, int $maximumDelayMilliseconds): int
     {
         Bounds::jitter($delayMilliseconds, $maximumDelayMilliseconds);

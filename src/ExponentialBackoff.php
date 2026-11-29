@@ -30,7 +30,8 @@ final readonly class ExponentialBackoff implements BackoffInterface
     }
 
     /**
-     * Scale a caller-owned, unjittered interval by one step and round down.
+     * Scale a caller-owned, unjittered interval by one step, rounding down
+     * within native arithmetic precision. Values above the cap are clamped.
      * Repeated calls intentionally round at every step, unlike delayFor().
      * @throws InvalidArgumentException If the current delay is negative.
      */

@@ -7,8 +7,11 @@ namespace Componenta\Backoff;
 interface BackoffInterface
 {
     /**
-     * Return a non-negative delay in milliseconds for the one-based retry ordinal.
-     * Does not wait or execute an operation.
+     * Return a non-negative integer delay in milliseconds for the one-based retry ordinal.
+     * The ordinal is the number of the upcoming retry, excluding the initial attempt.
+     * Does not wait or execute a retry. Implementations may use randomness or
+     * other state; identical ordinals need not produce identical results.
+     *
      * @throws \InvalidArgumentException If the ordinal is less than one.
      */
     public function delayFor(int $retryOrdinal): int;

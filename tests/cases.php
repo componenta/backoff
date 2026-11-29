@@ -154,4 +154,5 @@ return [
         }
     },
     ...require __DIR__ . '/regressions.php',
+    ...require __DIR__ . '/contracts.php',
 ];

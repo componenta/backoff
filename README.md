@@ -31,7 +31,7 @@ All delays and increments are non-negative integer **milliseconds**. Retry ordin
 | `LinearBackoff(int $initialDelayMilliseconds, int $incrementMilliseconds, int $maximumDelayMilliseconds)` | `min(maximum, initial + increment × (ordinal − 1))`. |
 | `ExponentialBackoff(int $initialDelayMilliseconds, int $maximumDelayMilliseconds, int|float $multiplier = 2.0)` | `min(maximum, floor(initial × multiplier^(ordinal − 1)))`, using bounded exponentiation by squaring. |
 | `ExponentialBackoff::nextDelay(int $currentDelayMilliseconds): int` | Scale an unjittered current delay by one step, round down and cap. Used when rounding is required at every step. |
-| `JitteredBackoff(BackoffInterface $backoff, JitterInterface $jitter, int $maximumDelayMilliseconds)` | Cap the underlying delay, apply jitter, and validate the final result. The decorator cap is explicit; use the same cap as the underlying strategy if one is configured. |
+| `JitteredBackoff(BackoffInterface $backoff, JitterInterface $jitter, int $maximumDelayMilliseconds)` | Clamp the underlying delay to the decorator cap, apply jitter, and validate the final result. The decorator cap is authoritative: if higher than the inner cap, upward jitter can exceed the inner cap. |
 | `JitterInterface::apply(int $delayMilliseconds, int $maximumDelayMilliseconds): int` | Apply jitter to an already bounded delay. Requires `0 <= delay <= maximum`. |
 | `FullJitter(?callable $randomInt = null)` | Uniform integer in `[0, delay]`. |
 | `EqualJitter(?callable $randomInt = null)` | Uniform integer in `[floor(delay / 2), delay]`. |
@@ -41,12 +41,16 @@ A zero cap or zero initial exponential delay is valid. Initial delays above the 
 
 The random source is an optional `callable(int $minimum, int $maximum): int` with inclusive bounds. The default is `random_int()`. Custom sources may be deterministic for testing; production sources should be uniform. Invalid results raise `UnexpectedValueException`; source exceptions propagate unchanged. Full and equal jitter invoke the source even for a singleton interval. Symmetric jitter returns zero without calling the source when the base delay is zero; otherwise it samples the entire signed interval before clipping, so clipping can increase probability mass at the cap.
 
-Invalid arguments raise `InvalidArgumentException`. A custom backoff that returns a negative delay or custom jitter that returns an out-of-bounds delay raises `UnexpectedValueException` in the decorator. Exceptions from custom strategies are not suppressed. The built-in strategy configuration is immutable; random sources can own state.
+Invalid arguments raise `InvalidArgumentException`. A custom backoff that returns a negative delay or custom jitter that returns an out-of-bounds delay raises `UnexpectedValueException` in the decorator. Exceptions from custom strategies are not suppressed. The built-in scalar configuration is immutable. Injected strategies and callable objects are retained by reference; their state is intentionally shared, including when reused across decorators. A jittered result is not necessarily deterministic or monotonic, and the library does not roll back collaborator side effects on failure. Invalid inputs to built-in strategies are rejected before delegation or drawing randomness. A successful calculation returns a scalar value and does not wait or execute a retry. Serialization of strategy instances is not part of the public contract.
 
 ## Integration semantics
 
 - Queue: compose exponential delay with full jitter; fractional growth is rounded only at the final ordinal.
 - CQRS Retry: start with `delayFor(1)` and advance the **unjittered** interval with `nextDelay()`. Apply `SymmetricJitter` separately to each interval, preserving per-step truncation and the original 25% signed sampling range. For example, initial 3 and multiplier 1.5 yield `3, 4, 6, 10` by ordinal but `3, 4, 6, 9` with per-step rounding.
+
+### Compatibility boundary
+
+The two rounding policies describe the intended mathematical behavior, not bit-for-bit equivalence with every legacy floating-point implementation. Queue's former exponential calculation converted even integral factors and large initial delays to floats. CQRS Retry's former multiplication and percentage calculation likewise used floats. Exact integer multiplication and integer percentage bounds intentionally correct their precision loss at large values (notably above the exact integer range of binary64). Native fractional multiplication remains approximate. The shared library also rejects malformed random-source results instead of clipping or coercing them. Verify these differences explicitly when migrating each consumer; retry classification, attempt accounting, and scheduling remain their responsibilities.
 
 The library does not define retry limits, exception classification, sleeping, timeout budgets, clocks, retry-after handling, or asynchronous scheduling. Those concerns remain with consumers. Callers must separately ensure delays are safe for their chosen sleep or scheduling API (e.g. before converting milliseconds to microseconds).
 

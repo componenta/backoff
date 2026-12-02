@@ -43,6 +43,10 @@ The random source is an optional `callable(int $minimum, int $maximum): int` wit
 
 Invalid arguments raise `InvalidArgumentException`. A custom backoff that returns a negative delay or custom jitter that returns an out-of-bounds delay raises `UnexpectedValueException` in the decorator. Exceptions from custom strategies are not suppressed. The built-in scalar configuration is immutable. Injected strategies and callable objects are retained by reference; their state is intentionally shared, including when reused across decorators. A jittered result is not necessarily deterministic or monotonic, and the library does not roll back collaborator side effects on failure. Invalid inputs to built-in strategies are rejected before delegation or drawing randomness. A successful calculation returns a scalar value and does not wait or execute a retry. Serialization of strategy instances is not part of the public contract.
 
+## Choosing jitter
+
+Use `FullJitter` for independent distributed retries when zero delay is acceptable: it spreads draws uniformly across the entire bounded interval. `EqualJitter` keeps the lower half of the interval but may still return zero for a base delay of one millisecond. Use `SymmetricJitter` when preserving the nominal delay is more important than dispersion. Clipping is deliberate: with a 100 ms delay, a 100 ms cap and 25% symmetric jitter, 26 of the 51 equiprobable offsets yield exactly 100 ms. That concentration can synchronize clients at the cap; use full jitter for distributed queues rather than silently changing the symmetric distribution. A consumer that requires strictly positive waiting must enforce its own minimum delay.
+
 ## Integration semantics
 
 - Queue: compose exponential delay with full jitter; fractional growth is rounded only at the final ordinal.
@@ -60,6 +64,7 @@ The library does not define retry limits, exception classification, sleeping, ti
 php tests/run.php          # dependency-free contract suite
 python3 tests/oracle/verify.py  # independent arithmetic oracle; Python 3 standard library
 composer install
+bash tests/consumer.sh      # clean simulated stable dependency install (Bash + Composer)
 composer check             # same contract scenarios through Pest + PHPStan
 composer coverage          # 95% minimum line coverage; PCOV or Xdebug required
 composer mutate            # mutation testing of all source classes, minimum score 90%
@@ -70,4 +75,6 @@ The benchmarks cover fixed and linear strategies, integer and fractional exponen
 
 The standalone and Pest runners execute the same named cases with strict equality; duplicate names across case files are rejected. The standalone runner treats reported PHP warnings and notices as failures. Arithmetic reference vectors are independent of the implementation, and jitter is tested by enumerating deterministic draws rather than using statistical or wall-clock timing assertions.
 
-The independent oracle runs in CI on both supported PHP versions, derives the integer range from PHP, uses a fixed input seed and Python arbitrary-precision integer and rational arithmetic, and checks exact callback bounds and results. The exact fractional reference cases are restricted to exactly representable intermediate powers and products. A separate precision oracle uses Python rational arithmetic and 100-digit decimal arithmetic for ordinary and extreme fractional growth, including adjacent exponents beyond 2^53. It checks bounds, adjacent ordering and errors within max(1 ms, 4 binary64 ULPs) on its deterministic vectors; this is a tested regression threshold, not a universal error guarantee. Python 3.9+ is required for the precision oracle. Python is a development-only tool; the package and its ordinary PHP tests do not require it.
+The independent oracle runs in CI on both supported PHP versions, derives the integer range from PHP, uses a fixed input seed and Python arbitrary-precision integer and rational arithmetic, and checks exact callback bounds and results. The exact fractional reference cases are restricted to exactly representable intermediate powers and products. A separate precision oracle uses Python rational arithmetic and 100-digit decimal arithmetic for ordinary and extreme fractional growth, including adjacent exponents beyond 2^53. It checks bounds, adjacent ordering and errors within max(1 ms, 4 binary64 ULPs) on its deterministic vectors; this is a tested regression threshold, not a universal error guarantee. Python 3.9+ is required for the precision oracle. Python is a development-only tool; the package and its ordinary PHP tests do not require it. Set `BACKOFF_PHP_BINARY` to an alternative PHP executable or executable wrapper when testing another platform. CI also runs the dependency-free suite and arithmetic oracles in the official 32-bit PHP 8.4 image, explicitly verifying `PHP_INT_SIZE === 4`.
+
+The consumer smoke test uses a local path repository with a simulated stable `1.0.0` version and Packagist disabled. It verifies installability and runtime autoloading from an isolated consumer, not availability of a published stable version. For a release, tag a verified commit and check the real `composer require componenta/backoff:^1.0` in a clean project after Packagist indexes the tag.

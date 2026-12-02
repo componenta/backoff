@@ -1,6 +1,7 @@
 """Deterministic, independent contract oracle; Python standard library only."""
 
 import json
+import os
 import random
 import subprocess
 from collections import Counter
@@ -10,7 +11,7 @@ from pathlib import Path
 from verify_precision import verify_precision
 
 
-PHP = "php"
+PHP = os.environ.get("BACKOFF_PHP_BINARY", "php")
 DRIVER = Path(__file__).with_name("driver.php")
 MAX = int(subprocess.check_output([PHP, "-r", "echo PHP_INT_MAX;"], text=True))
 RNG = random.Random(79336)

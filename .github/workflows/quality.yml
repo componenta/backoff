@@ -28,6 +28,7 @@ jobs:
       - run: php tests/run.php
       - run: python3 tests/oracle/verify.py
       - run: composer validate --strict
+      - run: bash tests/consumer.sh
       - run: composer update --no-interaction --prefer-dist --no-progress
       - run: composer audit --no-interaction
       - run: composer check
@@ -36,3 +37,25 @@ jobs:
         run: composer mutate
       - if: matrix.php == '8.5'
         run: composer bench
+
+  test-32bit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Run standalone and arithmetic oracles on 32-bit PHP
+        shell: bash
+        run: |
+          wrapper="$(mktemp)"
+          trap 'rm -f -- "$wrapper"' EXIT
+          cat > "$wrapper" <<'SH'
+          #!/usr/bin/env bash
+          exec docker run --rm -i --platform linux/386 --network none \
+            -v "$PWD:$PWD:ro" -w "$PWD" php:8.4-cli-bookworm php "$@"
+          SH
+          chmod +x "$wrapper"
+          docker pull --platform linux/386 php:8.4-cli-bookworm
+          "$wrapper" -r 'if (PHP_INT_SIZE !== 4) { throw new RuntimeException("Expected 32-bit PHP"); }'
+          "$wrapper" tests/run.php
+          BACKOFF_PHP_BINARY="$wrapper" python3 tests/oracle/verify.py

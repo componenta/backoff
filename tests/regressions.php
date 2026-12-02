@@ -292,4 +292,26 @@ return [
             $same(true, $strategy->delayFor($ordinal + 1) >= $delay);
         }
     },
+    'integral exponent saturation shortcuts preserve exact boundary and step results' => static function (callable $same): void {
+        $bits = PHP_INT_SIZE * 8;
+        foreach ([2, 2.0] as $factor) {
+            $backoff = new ExponentialBackoff(1, PHP_INT_MAX, $factor);
+            $same(1 << ($bits - 2), $backoff->delayFor($bits - 1));
+            $same(PHP_INT_MAX, $backoff->delayFor($bits));
+            $same(2, $backoff->nextDelay(1));
+            $same(PHP_INT_MAX - 1, $backoff->nextDelay(intdiv(PHP_INT_MAX, 2)));
+            $same(PHP_INT_MAX, $backoff->nextDelay(intdiv(PHP_INT_MAX, 2) + 1));
+        }
+
+        // Even exponents exercise saturation during squaring, without first
+        // multiplying the original interval by the factor.
+        foreach ([3, 3.0] as $factor) {
+            $same(8, (new ExponentialBackoff(1, 8, $factor))->delayFor(3));
+            $same(9, (new ExponentialBackoff(1, 9, $factor))->delayFor(3));
+            $same(9, (new ExponentialBackoff(1, 10, $factor))->delayFor(3));
+        }
+        foreach ([1, 1.0] as $factor) {
+            $same(7, (new ExponentialBackoff(7, PHP_INT_MAX, $factor))->delayFor(PHP_INT_MAX));
+        }
+    },
 ];

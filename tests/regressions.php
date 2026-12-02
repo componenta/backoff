@@ -274,4 +274,22 @@ return [
             $same($expected, $backoff->nextDelay($initial));
         }
     },
+    'fractional power preserves low exponent bits beyond binary64 integer precision' => static function (callable $same): void {
+        if (PHP_INT_SIZE !== 8) {
+            $same(1, (new ExponentialBackoff(1, PHP_INT_MAX, 1.0000000000000002))->delayFor(PHP_INT_MAX));
+            return;
+        }
+
+        $strategy = new ExponentialBackoff(2, PHP_INT_MAX, 1.0000000000000004);
+        // Independent 100-digit decimal references for the represented factor.
+        // Old pow() conversion loses low exponent bits by rounding to binary64.
+        foreach ([
+            [90501852455088601, 569789464684963767, 256],
+            [96726733226704841, 9042304248705708024, 4096],
+        ] as [$ordinal, $reference, $tolerance]) {
+            $delay = $strategy->delayFor($ordinal);
+            $same(true, abs($delay - $reference) <= $tolerance);
+            $same(true, $strategy->delayFor($ordinal + 1) >= $delay);
+        }
+    },
 ];

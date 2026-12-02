@@ -7,6 +7,8 @@ from collections import Counter
 from fractions import Fraction
 from pathlib import Path
 
+from verify_precision import verify_precision
+
 
 PHP = "php"
 DRIVER = Path(__file__).with_name("driver.php")
@@ -108,3 +110,5 @@ counts = Counter(inputs[0] for inputs, _ in cases)
 print(f"Independent arithmetic oracle: {len(cases)} cases passed (PHP_INT_MAX={MAX})")
 for kind, count in sorted(counts.items()):
     print(f"  {kind}: {count}")
+
+verify_precision(PHP, DRIVER, MAX)

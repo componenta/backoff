@@ -1,0 +1,83 @@
+"""Independent approximate-arithmetic checks for represented binary64 factors."""
+
+import json
+import math
+import random
+import subprocess
+from decimal import Decimal, localcontext
+from fractions import Fraction
+
+
+def verify_precision(php, driver, maximum):
+    rng = random.Random(44)
+    cases = []
+    pairs = []
+
+    def add(kind, initial, cap, factor, ordinal, expected):
+        # One millisecond for floor discontinuities; four binary64 ULPs for
+        # input conversion, power and multiplication. This is a regression
+        # threshold on these vectors, not a universal accuracy guarantee.
+        tolerance = max(1, math.ceil(4 * math.ulp(float(expected))))
+        cases.append(([kind, initial, cap, factor, ordinal], expected, tolerance))
+
+    for _ in range(3000):
+        initial = rng.choice([0, 1, 3, 100, maximum, rng.randrange(maximum + 1)])
+        factor = rng.choice([1.01, 1.2, 1.4, 1.5, 1.6, 2.1, math.nextafter(1., 2.), math.nextafter(2., 1.)])
+        ordinal = rng.randrange(1, 100)
+        rational = Fraction(factor)
+        expected = int(initial * rational ** (ordinal - 1))
+        cap = rng.choice([maximum, rng.randrange(maximum + 1), max(0, min(maximum, expected - 1))])
+        add('exponential', initial, cap, factor, ordinal, min(cap, expected))
+        add('step', initial, cap, factor, 0, min(cap, int(initial * rational)))
+
+    with localcontext() as context:
+        context.prec = 100
+        factors = [1. + 2. ** -52, 1. + 2. ** -51]
+        logs = {factor: Decimal.from_float(factor).ln() for factor in factors}
+
+        def pair(initial, factor, ordinal):
+            pairs.append(len(cases))
+            for current in (ordinal, ordinal + 1):
+                growth = logs[factor] * (current - 1)
+                limit = (Decimal(maximum) / initial).ln()
+                expected = maximum if growth >= limit else int(Decimal(initial) * growth.exp())
+                add('exponential', initial, maximum, factor, current, expected)
+
+        for _ in range(6000):
+            factor = rng.choice(factors)
+            initial = rng.choice([1, 2, 3, 7, 17, 100, rng.randrange(1, min(maximum, 10**7))])
+            limit = int((Decimal(maximum) / initial).ln() / logs[factor])
+            ordinal = rng.randrange(1, min(maximum - 1, limit + 2) + 1)
+            pair(initial, factor, ordinal)
+
+        if maximum > 2**53:
+            # Directed former regressions, plus adjacent exponents at the split
+            # threshold and block boundaries. Use the same cap within each pair.
+            pair(2, factors[1], 90501852455088601)
+            pair(2, factors[1], 96726733226704841)
+            for boundary in (2**53, 2**53 + 2048, 2**54, 2**55, 2**56, 2**57):
+                for factor in factors:
+                    pair(1, factor, boundary)
+                    pair(1, factor, boundary + 1)
+            for _ in range(2000):
+                boundary = (rng.randrange(2**53, 2 * 10**17) // 2048) * 2048
+                pair(rng.choice([1, 2, 7, rng.randrange(1, 10**7)]), rng.choice(factors), boundary)
+
+    payload = ''.join(json.dumps(inputs, allow_nan=False) + '\n' for inputs, _, _ in cases)
+    result = subprocess.run([php, str(driver)], input=payload, text=True, capture_output=True, timeout=60)
+    if result.returncode or result.stderr:
+        raise SystemExit(f'Precision oracle driver failed ({result.returncode}):\n{result.stderr}')
+    lines = result.stdout.splitlines()
+    if len(lines) != len(cases):
+        raise SystemExit(f'Expected {len(cases)} results, received {len(lines)}')
+    values = []
+    for (inputs, expected, tolerance), line in zip(cases, lines):
+        actual, bounds = json.loads(line)
+        if (type(actual) is not int or bounds != [] or not 0 <= actual <= inputs[2]
+                or (expected == 0 and actual != 0) or abs(actual - expected) > tolerance):
+            raise SystemExit(f'Precision case {inputs!r}: expected {expected} +/- {tolerance}, received {actual!r}')
+        values.append(actual)
+    for index in pairs:
+        if values[index] > values[index + 1]:
+            raise SystemExit(f'Nonmonotonic adjacent delays: {cases[index][0]!r}, {values[index:index + 2]!r}')
+    print(f'Independent precision oracle: {len(cases)} cases passed, {len(pairs)} adjacent pairs')

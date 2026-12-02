@@ -73,7 +73,16 @@ final readonly class ExponentialBackoff implements BackoffInterface
         // Native exponentiation avoids the rounding drift of repeatedly
         // squaring fractional factors. Positive overflow yields +INF, which
         // saturates before any conversion to int. Exponent 1 is a direct step.
-        $value = (float) $initial * ($factor ** $exponent);
+        // PHP converts a large integer exponent to binary64 for pow(). Split
+        // only exponents beyond the exact integer range to retain their low
+        // bits. Multiples of 2048 are exactly representable across int64.
+        if ($exponent > 9007199254740992) {
+            $remainder = $exponent & 2047;
+            $power = ($factor ** ($exponent - $remainder)) * ($factor ** $remainder);
+        } else {
+            $power = $factor ** $exponent;
+        }
+        $value = (float) $initial * $power;
 
         // Guard the cast against the integer type's upper bound, not the
         // configured cap: a cap above 2^53 may round down as a float.

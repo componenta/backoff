@@ -6,6 +6,7 @@ import math
 import os
 import statistics
 import subprocess
+from fractions import Fraction
 from pathlib import Path
 
 
@@ -74,11 +75,13 @@ def main():
             print(f'{name:<28} {"new":>12} {statistics.median(after):12.1f}')
             continue
         before = [run['scenarios'][name]['ns'] for run in runs[0]]
-        changes = [100 * (b / a - 1) for a, b in zip(before, after)]
+        # Compare the reported decimal measurements exactly; binary64
+        # division can make a slowdown of exactly 10% exceed a 10% threshold.
+        changes = [100 * (Fraction(str(b)) / Fraction(str(a)) - 1) for a, b in zip(before, after)]
         change = statistics.median(changes)
         print(f'{name:<28} {statistics.median(before):12.1f} {statistics.median(after):12.1f} '
-              f'{change:+9.1f}% {min(changes):+8.1f}%..{max(changes):+6.1f}%')
-        if args.max_regression is not None and change > args.max_regression:
+              f'{float(change):+9.1f}% {float(min(changes)):+8.1f}%..{float(max(changes)):+6.1f}%')
+        if args.max_regression is not None and change > Fraction(str(args.max_regression)):
             regressions.append(name)
     if regressions:
         raise SystemExit('Median paired regression exceeds threshold: ' + ', '.join(regressions))

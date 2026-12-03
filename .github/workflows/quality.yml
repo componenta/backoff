@@ -36,6 +36,8 @@ jobs:
       - if: matrix.php == '8.5'
         run: composer mutate
       - if: matrix.php == '8.5'
+        run: python3 -m unittest discover -s tests -p test_benchmark_compare.py
+      - if: matrix.php == '8.5'
         run: python3 benchmarks/compare.py . . --iterations 1000 --rounds 3
       - if: matrix.php == '8.5'
         run: composer bench

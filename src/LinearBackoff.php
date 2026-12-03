@@ -8,32 +8,31 @@ use Componenta\Backoff\Internal\Bounds;
 
 final readonly class LinearBackoff implements BackoffInterface
 {
+    private int $initialDelayMilliseconds;
+    private int $maximumSteps;
+
     public function __construct(
-        private int $initialDelayMilliseconds,
+        int $initialDelayMilliseconds,
         private int $incrementMilliseconds,
         private int $maximumDelayMilliseconds,
     ) {
         Bounds::nonNegative($initialDelayMilliseconds);
         Bounds::nonNegative($incrementMilliseconds);
         Bounds::nonNegative($maximumDelayMilliseconds);
+
+        $this->initialDelayMilliseconds = min($initialDelayMilliseconds, $maximumDelayMilliseconds);
+        $this->maximumSteps = $incrementMilliseconds === 0
+            ? PHP_INT_MAX
+            : intdiv($maximumDelayMilliseconds - $this->initialDelayMilliseconds, $incrementMilliseconds);
     }
 
     public function delayFor(int $retryOrdinal): int
     {
         Bounds::ordinal($retryOrdinal);
-        $initial = min($this->initialDelayMilliseconds, $this->maximumDelayMilliseconds);
         $steps = $retryOrdinal - 1;
-        $increment = $this->incrementMilliseconds;
-        $remaining = $this->maximumDelayMilliseconds - $initial;
 
-        if ($increment === 0 || $steps === 0 || $remaining === 0) {
-            return $initial;
-        }
-
-        if ($steps > intdiv($remaining, $increment)) {
-            return $this->maximumDelayMilliseconds;
-        }
-
-        return $initial + $steps * $increment;
+        return $steps > $this->maximumSteps
+            ? $this->maximumDelayMilliseconds
+            : $this->initialDelayMilliseconds + $steps * $this->incrementMilliseconds;
     }
 }

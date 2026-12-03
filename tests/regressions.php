@@ -330,4 +330,13 @@ return [
         }
         $same(PHP_INT_MAX, (new ExponentialBackoff(1, PHP_INT_MAX, PHP_INT_MAX - 1))->delayFor(3));
     },
+    'linear cached saturation preserves exact steps and constant delays' => static function (callable $same): void {
+        $backoff = new LinearBackoff(initialDelayMilliseconds: 5, incrementMilliseconds: 3, maximumDelayMilliseconds: 12);
+        $same([5, 8, 11, 12, 12], array_map($backoff->delayFor(...), [1, 2, 3, 4, PHP_INT_MAX]));
+        $same([5, 8, 11, 11], array_map((new LinearBackoff(5, 3, 11))->delayFor(...), [1, 2, 3, 4]));
+        $same(4, (new LinearBackoff(4, 0, PHP_INT_MAX))->delayFor(PHP_INT_MAX));
+        $same(4, (new LinearBackoff(9, 0, 4))->delayFor(PHP_INT_MAX));
+        $same(PHP_INT_MAX - 1, (new LinearBackoff(0, PHP_INT_MAX - 1, PHP_INT_MAX))->delayFor(2));
+        $same(PHP_INT_MAX, (new LinearBackoff(0, PHP_INT_MAX - 1, PHP_INT_MAX))->delayFor(3));
+    },
 ];

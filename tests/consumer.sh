@@ -46,6 +46,7 @@ $backoff = new JitteredBackoff(new ExponentialBackoff(100, 1000), new FullJitter
 
 if (\Composer\InstalledVersions::getPrettyVersion("componenta/backoff") !== "1.0.0"
     || $backoff->delayFor(3) !== 400
+    || (new ExponentialBackoff(1, 1000, 1.2))->nextDelayExact(10) !== 11
     || (new FixedBackoff(5))->delayFor(1) !== 5
     || (new LinearBackoff(5, 5, 20))->delayFor(3) !== 15
     || (new EqualJitter($upper))->apply(5, 10) !== 5

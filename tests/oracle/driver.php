@@ -6,6 +6,7 @@ use Componenta\Backoff\EqualJitter;
 use Componenta\Backoff\ExponentialBackoff;
 use Componenta\Backoff\FixedBackoff;
 use Componenta\Backoff\FullJitter;
+use Componenta\Backoff\JitteredBackoff;
 use Componenta\Backoff\LinearBackoff;
 use Componenta\Backoff\SymmetricJitter;
 use Componenta\Backoff\TruncatedSymmetricJitter;
@@ -22,6 +23,32 @@ spl_autoload_register(static function (string $class): void {
     }
 });
 
+/** Build a chain from the supplied configuration; no reference arithmetic. */
+function composedDelay(int $initial, int $cap, array $configuration, int $ordinal, array &$calls): int
+{
+    [$kind, $parameter, $layers] = $configuration;
+    $backoff = match ($kind) {
+        'fixed' => new FixedBackoff($initial),
+        'linear' => new LinearBackoff($initial, $parameter, $cap),
+        'exponential' => new ExponentialBackoff($initial, $cap, $parameter),
+    };
+    foreach ($layers as $index => [$kind, $percentage, $cap, $draw]) {
+        $random = static function (int $minimum, int $maximum) use (&$calls, $index, $draw): int {
+            $calls[] = [$index, $minimum, $maximum];
+            return $draw;
+        };
+        $jitter = match ($kind) {
+            'full' => new FullJitter($random),
+            'equal' => new EqualJitter($random),
+            'symmetric' => new SymmetricJitter($percentage, $random),
+            'truncated' => new TruncatedSymmetricJitter($percentage, $random),
+        };
+        $backoff = new JitteredBackoff($backoff, $jitter, $cap);
+    }
+
+    return $backoff->delayFor($ordinal);
+}
+
 // The driver translates the public API to JSON Lines; it contains no reference arithmetic.
 while (($line = fgets(STDIN)) !== false) {
     [$kind, $initial, $cap, $parameter, $argument] = json_decode($line, true, 512, JSON_THROW_ON_ERROR);
@@ -31,6 +58,7 @@ while (($line = fgets(STDIN)) !== false) {
         return $argument;
     };
     $result = match ($kind) {
+        'composition' => composedDelay($initial, $cap, $parameter, $argument, $bounds),
         'fixed' => (new FixedBackoff($initial))->delayFor($argument),
         'linear' => (new LinearBackoff($initial, $parameter, $cap))->delayFor($argument),
         'exponential' => (new ExponentialBackoff($initial, $cap, $parameter))->delayFor($argument),

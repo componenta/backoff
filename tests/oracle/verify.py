@@ -8,6 +8,7 @@ from collections import Counter
 from fractions import Fraction
 from pathlib import Path
 
+from verify_composition import verify_composition
 from verify_exact import verify_exact
 from verify_precision import verify_precision
 
@@ -119,3 +120,4 @@ for kind, count in sorted(counts.items()):
 
 verify_precision(PHP, DRIVER, MAX)
 verify_exact(PHP, DRIVER, MAX)
+verify_composition(PHP, DRIVER, MAX)

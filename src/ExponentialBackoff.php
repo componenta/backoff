@@ -66,24 +66,17 @@ final readonly class ExponentialBackoff implements BackoffInterface
             if ($exponent === 1) {
                 return self::multiply($initial, $integerFactor, $maximum);
             }
-            $interval = $initial;
-            while ($exponent > 0) {
-                if (($exponent & 1) === 1) {
-                    $interval = self::multiply($interval, $integerFactor, $maximum);
-                    if ($interval === $maximum) {
-                        return $maximum;
-                    }
-                }
-                $exponent = intdiv($exponent, 2);
-                if ($exponent > 0) {
-                    $integerFactor = self::multiply($integerFactor, $integerFactor, $maximum);
-                    if ($integerFactor === $maximum) {
-                        return $maximum;
-                    }
-                }
+            if ($integerFactor === 2) {
+                return $initial > ($maximum >> $exponent)
+                    ? $maximum
+                    : $initial << $exponent;
             }
 
-            return $interval;
+            // PHP keeps an integral power as int whenever it fits. A float
+            // here means the positive power overflowed, so even initial=1 caps.
+            $power = $integerFactor ** $exponent;
+
+            return is_int($power) ? self::multiply($initial, $power, $maximum) : $maximum;
         }
 
         // Native exponentiation avoids the rounding drift of repeatedly

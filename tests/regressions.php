@@ -314,4 +314,20 @@ return [
             $same(7, (new ExponentialBackoff(7, PHP_INT_MAX, $factor))->delayFor(PHP_INT_MAX));
         }
     },
+    'native integer powers and binary shifts saturate at exact boundaries' => static function (callable $same): void {
+        $bits = PHP_INT_SIZE * 8;
+        foreach ([2, 2.0] as $factor) {
+            $same(1 << ($bits - 2), (new ExponentialBackoff(1, PHP_INT_MAX, $factor))->delayFor($bits - 1));
+            $same(3 << ($bits - 3), (new ExponentialBackoff(3, PHP_INT_MAX, $factor))->delayFor($bits - 2));
+            $same(8, (new ExponentialBackoff(1, 9, $factor))->delayFor(4));
+            $same(8, (new ExponentialBackoff(1, 8, $factor))->delayFor(4));
+            $same(7, (new ExponentialBackoff(1, 7, $factor))->delayFor(4));
+            $same(9, (new ExponentialBackoff(2, 9, $factor))->delayFor(4));
+        }
+        foreach ([3, 3.0] as $factor) {
+            $same(1162261467, (new ExponentialBackoff(1, PHP_INT_MAX, $factor))->delayFor(20));
+            $same(1162261466, (new ExponentialBackoff(1, 1162261466, $factor))->delayFor(20));
+        }
+        $same(PHP_INT_MAX, (new ExponentialBackoff(1, PHP_INT_MAX, PHP_INT_MAX - 1))->delayFor(3));
+    },
 ];

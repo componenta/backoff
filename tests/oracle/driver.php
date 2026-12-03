@@ -8,6 +8,7 @@ use Componenta\Backoff\FixedBackoff;
 use Componenta\Backoff\FullJitter;
 use Componenta\Backoff\LinearBackoff;
 use Componenta\Backoff\SymmetricJitter;
+use Componenta\Backoff\TruncatedSymmetricJitter;
 
 error_reporting(E_ALL);
 set_error_handler(static function (int $level, string $message, string $file, int $line): never {
@@ -38,6 +39,7 @@ while (($line = fgets(STDIN)) !== false) {
         'full' => (new FullJitter($random))->apply($initial, $cap),
         'equal' => (new EqualJitter($random))->apply($initial, $cap),
         'symmetric' => (new SymmetricJitter($parameter, $random))->apply($initial, $cap),
+        'truncated' => (new TruncatedSymmetricJitter($parameter, $random))->apply($initial, $cap),
     };
     echo json_encode([$result, $bounds], JSON_THROW_ON_ERROR), "\n";
 }

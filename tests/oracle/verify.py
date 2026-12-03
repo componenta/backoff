@@ -84,11 +84,15 @@ for _ in range(1500):
         ("full", 0, delay, 0),
         ("equal", delay // 2, delay, 0),
         ("symmetric", -radius, radius, percentage),
+        ("truncated", -radius, min(radius, cap - delay), percentage),
     ]:
         draws = {minimum, maximum, RNG.randrange(minimum, maximum + 1)}
         for draw in sorted(draws):
             if kind == "symmetric":
                 expected = min(cap, delay + draw)
+                bounds = [] if delay == 0 else [[minimum, maximum]]
+            elif kind == "truncated":
+                expected = delay + draw
                 bounds = [] if delay == 0 else [[minimum, maximum]]
             else:
                 expected = draw

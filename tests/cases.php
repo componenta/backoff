@@ -160,7 +160,7 @@ $cases = [
     },
 ];
 
-foreach (['regressions.php', 'contracts.php', 'properties.php'] as $file) {
+foreach (['regressions.php', 'contracts.php', 'properties.php', 'truncated.php'] as $file) {
     $additional = require __DIR__ . '/' . $file;
     $duplicates = array_intersect_key($cases, $additional);
     if ($duplicates !== []) {

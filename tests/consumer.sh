@@ -39,6 +39,7 @@ use Componenta\Backoff\FullJitter;
 use Componenta\Backoff\JitteredBackoff;
 use Componenta\Backoff\LinearBackoff;
 use Componenta\Backoff\SymmetricJitter;
+use Componenta\Backoff\TruncatedSymmetricJitter;
 
 $upper = static fn (int $minimum, int $maximum): int => $maximum;
 $backoff = new JitteredBackoff(new ExponentialBackoff(100, 1000), new FullJitter($upper), 1000);
@@ -48,7 +49,8 @@ if (\Composer\InstalledVersions::getPrettyVersion("componenta/backoff") !== "1.0
     || (new FixedBackoff(5))->delayFor(1) !== 5
     || (new LinearBackoff(5, 5, 20))->delayFor(3) !== 15
     || (new EqualJitter($upper))->apply(5, 10) !== 5
-    || (new SymmetricJitter(50, $upper))->apply(8, 20) !== 12) {
+    || (new SymmetricJitter(50, $upper))->apply(8, 20) !== 12
+    || (new TruncatedSymmetricJitter(50, $upper))->apply(8, 9) !== 9) {
     throw new \RuntimeException("Installed backoff package violated its smoke-test contract.");
 }
 

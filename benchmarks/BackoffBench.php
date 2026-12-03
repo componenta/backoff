@@ -11,6 +11,7 @@ use Componenta\Backoff\FullJitter;
 use Componenta\Backoff\JitteredBackoff;
 use Componenta\Backoff\LinearBackoff;
 use Componenta\Backoff\SymmetricJitter;
+use Componenta\Backoff\TruncatedSymmetricJitter;
 use PhpBench\Attributes as Bench;
 
 #[Bench\Revs(1000)]
@@ -30,6 +31,7 @@ final class BackoffBench
     private FullJitter $full;
     private EqualJitter $equal;
     private SymmetricJitter $symmetric;
+    private TruncatedSymmetricJitter $truncated;
 
     public function __construct()
     {
@@ -46,6 +48,7 @@ final class BackoffBench
         $this->full = new FullJitter();
         $this->equal = new EqualJitter();
         $this->symmetric = new SymmetricJitter(25);
+        $this->truncated = new TruncatedSymmetricJitter(25);
     }
 
     public function benchIntegerNonBinary(): void
@@ -146,6 +149,11 @@ final class BackoffBench
     public function benchSymmetricJitterAtCap(): void
     {
         $this->symmetric->apply(30000, 30000);
+    }
+
+    public function benchTruncatedSymmetricJitterAtCap(): void
+    {
+        $this->truncated->apply(30000, 30000);
     }
 
     public function benchFullJitter(): void

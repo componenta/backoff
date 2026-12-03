@@ -339,4 +339,35 @@ return [
         $same(PHP_INT_MAX - 1, (new LinearBackoff(0, PHP_INT_MAX - 1, PHP_INT_MAX))->delayFor(2));
         $same(PHP_INT_MAX, (new LinearBackoff(0, PHP_INT_MAX - 1, PHP_INT_MAX))->delayFor(3));
     },
+    'default and injected random sources preserve singleton and failure semantics' => static function (callable $same): void {
+        $same(0, (new FullJitter())->apply(0, 0));
+        $same(0, (new EqualJitter())->apply(0, PHP_INT_MAX));
+        $same(PHP_INT_MAX, (new SymmetricJitter(0))->apply(PHP_INT_MAX, PHP_INT_MAX));
+
+        $failure = new RuntimeException('singleton callback failure');
+        $calls = 0;
+        $random = static function (int $minimum, int $maximum) use (&$calls, $failure): never {
+            ++$calls;
+            throw $failure;
+        };
+        foreach ([new FullJitter($random), new EqualJitter($random)] as $jitter) {
+            $error = null;
+            try {
+                $jitter->apply(0, 0);
+            } catch (RuntimeException $e) {
+                $error = $e;
+            }
+            $same($failure, $error);
+        }
+        $same(0, (new SymmetricJitter(0, $random))->apply(0, 0));
+        $same(2, $calls);
+        $error = null;
+        try {
+            (new SymmetricJitter(0, $random))->apply(1, 1);
+        } catch (RuntimeException $e) {
+            $error = $e;
+        }
+        $same($failure, $error);
+        $same(3, $calls);
+    },
 ];

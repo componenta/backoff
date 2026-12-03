@@ -10,17 +10,21 @@ use UnexpectedValueException;
 /** @internal */
 final readonly class RandomRange
 {
-    /** @var Closure(int, int): mixed */
-    private Closure $randomInt;
+    /** @var (Closure(int, int): mixed)|null */
+    private ?Closure $randomInt;
 
     /** @param (callable(int, int): mixed)|null $randomInt */
     public function __construct(?callable $randomInt)
     {
-        $this->randomInt = Closure::fromCallable($randomInt ?? random_int(...));
+        $this->randomInt = $randomInt === null ? null : Closure::fromCallable($randomInt);
     }
 
     public function pick(int $minimum, int $maximum): int
     {
+        if ($this->randomInt === null) {
+            return \random_int($minimum, $maximum);
+        }
+
         // Custom callbacks can take references; do not let them change our bounds.
         $lower = $minimum;
         $upper = $maximum;

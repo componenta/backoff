@@ -4,6 +4,7 @@ import json
 import math
 import random
 import subprocess
+import struct
 from decimal import Decimal, localcontext
 from fractions import Fraction
 
@@ -17,7 +18,7 @@ def verify_precision(php, driver, maximum):
         # One millisecond for floor discontinuities; four binary64 ULPs for
         # input conversion, power and multiplication. This is a regression
         # threshold on these vectors, not a universal accuracy guarantee.
-        tolerance = max(1, math.ceil(4 * math.ulp(float(expected))))
+        tolerance = 0 if kind == 'exact-step' else max(1, math.ceil(4 * math.ulp(float(expected))))
         cases.append(([kind, initial, cap, factor, ordinal], expected, tolerance))
 
     for _ in range(3000):
@@ -29,6 +30,26 @@ def verify_precision(php, driver, maximum):
         cap = rng.choice([maximum, rng.randrange(maximum + 1), max(0, min(maximum, expected - 1))])
         add('exponential', initial, cap, factor, ordinal, min(cap, expected))
         add('step', initial, cap, factor, 0, min(cap, int(initial * rational)))
+        add('exact-step', initial, cap, factor, initial, min(cap, int(initial * rational)))
+
+    # Arbitrary positive binary64 encodings >= 1, with extra weight near
+    # one, fractional/integral boundaries, and the largest finite exponents.
+    # The exact step uses the full rational value, not decimal formatting.
+    bit_rng = random.Random(9202)
+    for _ in range(6000):
+        exponent = bit_rng.choice([1023, 1024, 1025, 1030, 1045, 1054, 1074, 1085, 2046,
+                                   bit_rng.randrange(1023, 2047)])
+        encoded = (exponent << 52) | bit_rng.getrandbits(52)
+        factor = struct.unpack('>d', encoded.to_bytes(8, 'big'))[0]
+        current = bit_rng.choice([0, 1, 3, maximum - 1, maximum, bit_rng.randrange(maximum + 1)])
+        initial = bit_rng.randrange(maximum + 1)
+        cap = bit_rng.choice([0, 1, maximum - 1, maximum, bit_rng.randrange(maximum + 1)])
+        rational = Fraction(factor)
+        expected = min(cap, int(current * rational))
+        add('exact-step', initial, cap, factor, current, expected)
+        add('step', current, cap, factor, 0, expected)
+        ordinal = bit_rng.randrange(1, 17)
+        add('exponential', current, cap, factor, ordinal, min(cap, int(current * rational ** (ordinal - 1))))
 
     with localcontext() as context:
         context.prec = 100

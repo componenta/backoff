@@ -34,6 +34,7 @@ while (($line = fgets(STDIN)) !== false) {
         'linear' => (new LinearBackoff($initial, $parameter, $cap))->delayFor($argument),
         'exponential' => (new ExponentialBackoff($initial, $cap, $parameter))->delayFor($argument),
         'step' => (new ExponentialBackoff($initial, $cap, $parameter))->nextDelay($initial),
+        'exact-step' => (new ExponentialBackoff($initial, $cap, $parameter))->nextDelayExact($argument),
         'full' => (new FullJitter($random))->apply($initial, $cap),
         'equal' => (new EqualJitter($random))->apply($initial, $cap),
         'symmetric' => (new SymmetricJitter($parameter, $random))->apply($initial, $cap),

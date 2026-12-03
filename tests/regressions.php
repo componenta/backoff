@@ -370,4 +370,38 @@ return [
         $same($failure, $error);
         $same(3, $calls);
     },
+    'exact step floors the represented binary64 factor without changing native step semantics' => static function (callable $same): void {
+        $backoff = new ExponentialBackoff(1, PHP_INT_MAX, 1.2);
+        $same(11, $backoff->nextDelayExact(currentDelayMilliseconds: 10));
+        $same(12, $backoff->nextDelay(10));
+        $same(0, $backoff->nextDelayExact(0));
+        $same(PHP_INT_MAX, $backoff->nextDelayExact(PHP_INT_MAX));
+        $same(22, (new ExponentialBackoff(1, PHP_INT_MAX, 1.15))->nextDelayExact(20));
+        $same(12, (new ExponentialBackoff(1, 100, 1.75))->nextDelayExact(7));
+        $same(9, (new ExponentialBackoff(1, 100, 1.875))->nextDelayExact(5));
+        $same(11, (new ExponentialBackoff(1, 11, 1.75))->nextDelayExact(7));
+        $same(7, (new ExponentialBackoff(1, 7, 1.75))->nextDelayExact(6));
+        $same(10, (new ExponentialBackoff(1, 10, 1.75))->nextDelayExact(100));
+        $same(0, (new ExponentialBackoff(1, 0, 1.25))->nextDelayExact(100));
+        $same(8, (new ExponentialBackoff(1, 100, 2))->nextDelayExact(4));
+        $same(4, (new ExponentialBackoff(1, 100, 1.0))->nextDelayExact(4));
+        $same(1, (new ExponentialBackoff(1, 100, 1.0000000000000002))->nextDelayExact(1));
+        $same(PHP_INT_MAX, (new ExponentialBackoff(1, PHP_INT_MAX, PHP_FLOAT_MAX))->nextDelayExact(1));
+        $same(PHP_INT_MAX, (new ExponentialBackoff(1, PHP_INT_MAX, (float) PHP_INT_MAX))->nextDelayExact(1));
+        $error = null;
+        try {
+            $backoff->nextDelayExact(-1);
+        } catch (Throwable $failure) {
+            $error = $failure;
+        }
+        $same(true, $error instanceof InvalidArgumentException);
+        if (PHP_INT_SIZE === 8) {
+            $same(13510798882111489, (new ExponentialBackoff(1, PHP_INT_MAX, 1.5))->nextDelayExact(9007199254740993));
+            $nearOne = new ExponentialBackoff(1, PHP_INT_MAX, 1.0000000000000002);
+            $same(PHP_INT_MAX - 1, $nearOne->nextDelayExact(PHP_INT_MAX - 2048));
+            $same(PHP_INT_MAX, $nearOne->nextDelayExact(PHP_INT_MAX - 2047));
+        } else {
+            $same(PHP_INT_MAX - 1, (new ExponentialBackoff(1, PHP_INT_MAX, 1.0000000000000002))->nextDelayExact(PHP_INT_MAX - 1));
+        }
+    },
 ];

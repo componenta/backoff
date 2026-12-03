@@ -47,6 +47,66 @@ final readonly class ExponentialBackoff implements BackoffInterface
         return $this->scale(min($currentDelayMilliseconds, $this->maximumDelayMilliseconds), 1);
     }
 
+    /**
+     * Scale one unjittered interval with an exact mathematical floor for the
+     * represented multiplier (including the exact binary64 value of a float).
+     * This is intentionally separate from the faster native nextDelay().
+     * @throws InvalidArgumentException If the current delay is negative.
+     */
+    public function nextDelayExact(int $currentDelayMilliseconds): int
+    {
+        Bounds::nonNegative($currentDelayMilliseconds);
+        $maximum = $this->maximumDelayMilliseconds;
+        $initial = min($currentDelayMilliseconds, $maximum);
+        if ($this->integerMultiplier !== null || $initial === 0 || $initial === $maximum) {
+            return $this->scale($initial, 1);
+        }
+
+        $factor = $this->multiplier;
+        if ($factor >= (float) PHP_INT_MAX) {
+            return $maximum;
+        }
+
+        $whole = (int) $factor;
+        $base = self::multiply($initial, $whole, $maximum);
+        if ($base === $maximum) {
+            return $maximum;
+        }
+
+        $extra = self::fractionalProduct($initial, (float) $factor - (float) $whole);
+
+        return $extra > $maximum - $base ? $maximum : $base + $extra;
+    }
+
+    /** Exact floor(initial * fraction), for a binary64 fraction in [0, 1). */
+    private static function fractionalProduct(int $initial, float $fraction): int
+    {
+        // A finite binary64 multiplier >= 1 has at most 52 fractional bits.
+        // Doubling recovers an exact integer numerator in at most 52 steps;
+        // keep it as float so it is also representable on 32-bit PHP.
+        $numerator = $fraction;
+        $bits = 0;
+        while ($numerator !== floor($numerator)) {
+            $numerator *= 2.0;
+            ++$bits;
+        }
+
+        // Read numerator bits from low to high. For each bit b, the new
+        // quotient is floor((previous quotient + b * initial) / 2).
+        // Divide each addend first so the sum cannot overflow PHP_INT_MAX.
+        $quotient = 0;
+        $halfInitial = $initial >> 1;
+        for ($i = 0; $i < $bits; ++$i) {
+            $half = $numerator * 0.5;
+            $numerator = floor($half);
+            $quotient = $half === $numerator
+                ? $quotient >> 1
+                : ($quotient >> 1) + $halfInitial + ($quotient & $initial & 1);
+        }
+
+        return $quotient;
+    }
+
     private function scale(int $initial, int $exponent): int
     {
         $maximum = $this->maximumDelayMilliseconds;

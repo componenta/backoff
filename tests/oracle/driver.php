@@ -49,6 +49,17 @@ function composedDelay(int $initial, int $cap, array $configuration, int $ordina
     return $backoff->delayFor($ordinal);
 }
 
+// Optional verification for runs that explicitly require tracing JIT.
+$jitBufferFree = null;
+if (getenv('BACKOFF_REQUIRE_JIT') === '1') {
+    $status = function_exists('opcache_get_status') ? opcache_get_status(false) : false;
+    $jit = $status === false ? [] : ($status['jit'] ?? []);
+    if (($jit['on'] ?? false) !== true || ini_get('opcache.jit') !== 'tracing') {
+        throw new RuntimeException('Arithmetic oracle requires active tracing JIT.');
+    }
+    $jitBufferFree = $jit['buffer_free'];
+}
+
 // The driver translates the public API to JSON Lines; it contains no reference arithmetic.
 while (($line = fgets(STDIN)) !== false) {
     [$kind, $initial, $cap, $parameter, $argument] = json_decode($line, true, 512, JSON_THROW_ON_ERROR);
@@ -70,4 +81,8 @@ while (($line = fgets(STDIN)) !== false) {
         'truncated' => (new TruncatedSymmetricJitter($parameter, $random))->apply($initial, $cap),
     };
     echo json_encode([$result, $bounds], JSON_THROW_ON_ERROR), "\n";
+}
+
+if ($jitBufferFree !== null && opcache_get_status(false)['jit']['buffer_free'] >= $jitBufferFree) {
+    throw new RuntimeException('Arithmetic oracle did not generate JIT machine code.');
 }

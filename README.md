@@ -77,6 +77,20 @@ composer bench
 
 The benchmarks cover fixed and linear strategies, integer and fractional exponential calculations, the one-step API, extreme ordinals, each jitter strategy and decorator composition. Compare runs using the same PHP version, machine and settings; hosted CI smoke timings are not hard performance guarantees.
 
+### Paired performance comparison
+
+For before/after measurements without Composer dependencies, use two trusted local checkouts and the same benchmark worker:
+
+```sh
+git worktree add --detach ../backoff-baseline <baseline-commit>
+python3 benchmarks/compare.py ../backoff-baseline . --rounds 7 --iterations 100000
+# Optional threshold on a dedicated, stable benchmark machine:
+python3 benchmarks/compare.py ../backoff-baseline . --max-regression 15
+git worktree remove ../backoff-baseline
+```
+
+The comparator disables CLI OPcache and JIT, warms each scenario, alternates baseline/candidate order and reports median nanoseconds per operation, the median paired percentage change and the range of paired changes. Negative percentages mean lower latency. New scenarios are shown separately; missing baseline scenarios or changed deterministic output samples cause failure. The timing includes the shared measurement loop and callback overhead; construction scenarios include a first delay calculation. Default random-source scenarios are timed but their random values are not compared. Set `BACKOFF_PHP_BINARY` to select the PHP executable. Run on an otherwise idle machine, with the same runtime and settings; use the arithmetic oracles for correctness. The optional threshold is a local performance guard, not a statistical guarantee. CI smoke-tests the comparator against the same checkout without a timing threshold.
+
 The standalone and Pest runners execute the same named cases with strict equality; duplicate names across case files are rejected. The standalone runner treats reported PHP warnings and notices as failures. Arithmetic reference vectors are independent of the implementation, and jitter is tested by enumerating deterministic draws rather than using statistical or wall-clock timing assertions.
 
 The independent oracle runs in CI on both supported PHP versions, derives the integer range from PHP, uses a fixed input seed and Python arbitrary-precision integer and rational arithmetic, and checks exact callback bounds and results. The exact fractional reference cases are restricted to exactly representable intermediate powers and products. A separate precision oracle uses Python rational arithmetic and 100-digit decimal arithmetic for ordinary and extreme fractional growth, including adjacent exponents beyond 2^53 and arbitrary positive binary64 encodings. It additionally checks exact single-step results against Python rational arithmetic with zero tolerance. For native approximate operations it checks bounds, adjacent ordering and errors within max(1 ms, 4 binary64 ULPs) on its deterministic vectors; this is a tested regression threshold, not a universal error guarantee. Python 3.9+ is required for the precision oracle. Python is a development-only tool; the package and its ordinary PHP tests do not require it. Set `BACKOFF_PHP_BINARY` to an alternative PHP executable or executable wrapper when testing another platform. CI also runs the dependency-free suite and arithmetic oracles in the official 32-bit PHP 8.4 image, explicitly verifying `PHP_INT_SIZE === 4`.

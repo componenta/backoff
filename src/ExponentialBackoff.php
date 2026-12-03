@@ -81,30 +81,36 @@ final readonly class ExponentialBackoff implements BackoffInterface
     /** Exact floor(initial * fraction), for a binary64 fraction in [0, 1). */
     private static function fractionalProduct(int $initial, float $fraction): int
     {
-        // A finite binary64 multiplier >= 1 has at most 52 fractional bits.
-        // Doubling recovers an exact integer numerator in at most 52 steps;
-        // keep it as float so it is also representable on 32-bit PHP.
-        $numerator = $fraction;
-        $bits = 0;
-        while ($numerator !== floor($numerator)) {
-            $numerator *= 2.0;
-            ++$bits;
+        // A represented multiplier >= 1 has at most 52 fractional bits.
+        // Treat its fraction as N / B^2, with B = 2^26. Split the input
+        // into three base-B limbs and N into two. Every partial product
+        // and carry sum is an integer below 2^53, exactly representable
+        // as binary64 even on 32-bit PHP. Division by B is exact.
+        $radix = 67108864.0;
+        $mask = 67108863;
+        $numerator = $fraction * 4503599627370496.0;
+        $high = floor($numerator / $radix);
+        $low = $numerator - $high * $radix;
+        $x0 = $initial & $mask;
+        if ($low === 0.0) {
+            // Short fractions need only one product limb. The integer
+            // product is bounded by initial, even on 32-bit PHP.
+            return ($initial >> 26) * (int) $high + (int) floor(($x0 * $high) / $radix);
         }
+        $x1 = ($initial >> 26) & $mask;
+        $x2 = $initial >> 52;
 
-        // Read numerator bits from low to high. For each bit b, the new
-        // quotient is floor((previous quotient + b * initial) / 2).
-        // Divide each addend first so the sum cannot overflow PHP_INT_MAX.
-        $quotient = 0;
-        $halfInitial = $initial >> 1;
-        for ($i = 0; $i < $bits; ++$i) {
-            $half = $numerator * 0.5;
-            $numerator = floor($half);
-            $quotient = $half === $numerator
-                ? $quotient >> 1
-                : ($quotient >> 1) + $halfInitial + ($quotient & $initial & 1);
-        }
+        // Discard the first two product limbs to implement floor(/ B^2).
+        $carry = floor(($x0 * $low) / $radix);
+        $carry = floor(($x0 * $high + $x1 * $low + $carry) / $radix);
+        $middle = $x1 * $high + $x2 * $low + $carry;
+        $carry = floor($middle / $radix);
+        $bottom = (int) ($middle - $carry * $radix);
+        $top = (int) ($x2 * $high + $carry);
 
-        return $quotient;
+        // The quotient is strictly below initial for a fraction < 1,
+        // so the final shift and combination fit the native integer range.
+        return ($top << 26) | $bottom;
     }
 
     private function scale(int $initial, int $exponent): int

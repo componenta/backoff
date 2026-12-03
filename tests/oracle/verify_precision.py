@@ -51,6 +51,28 @@ def verify_precision(php, driver, maximum):
         ordinal = bit_rng.randrange(1, 17)
         add('exponential', current, cap, factor, ordinal, min(cap, int(current * rational ** (ordinal - 1))))
 
+    # Keep the product unsaturated in a substantial share of cases so all
+    # limbs, carries and exact floor boundaries of the single-step path
+    # are exercised. Randomize the constructor's independent initial value.
+    limb_rng = random.Random(826)
+    radix = 1 << 26
+    denominator = 1 << 52
+    boundaries = [value for boundary in (1, radix, radix ** 2, 1 << 53, maximum // 2)
+                  for value in (boundary - 1, boundary, boundary + 1)
+                  if 0 <= value <= maximum // 2]
+    for _ in range(8000):
+        numerator = limb_rng.choice([1, radix - 1, radix, radix + 1, denominator - 1,
+                                     limb_rng.randrange(1, denominator),
+                                     limb_rng.randrange(1, denominator),
+                                     limb_rng.randrange(1, radix) * radix])
+        factor = 1 + numerator / denominator
+        current = limb_rng.choice(boundaries + [limb_rng.randrange(1, maximum // 2 + 1),
+                                                limb_rng.randrange(1, maximum // 2 + 1)])
+        expected = int(current * Fraction(factor))
+        cap = limb_rng.choice([maximum, maximum, max(0, expected - 1), expected, expected + 1,
+                               limb_rng.randrange(maximum + 1)])
+        add('exact-step', limb_rng.randrange(maximum + 1), cap, factor, current, min(cap, expected))
+
     with localcontext() as context:
         context.prec = 100
         factors = [1. + 2. ** -52, 1. + 2. ** -51]

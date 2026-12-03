@@ -427,4 +427,32 @@ return [
             }
         }
     },
+    'exact fractional limb multiplication handles carries across all native integer words' => static function (callable $same): void {
+        // Reference values independently calculated using exact rational arithmetic.
+        $vectors = [
+            [67108863, 1.9999999999999998, 134217725],
+            [1073741823, 1.9999999999999998, 2147483645],
+            [1073741823, 1.9999999850988388, 2147483630],
+            [1073741823, 1.0000000149011612, 1073741838],
+            [1073741823, 1.0000000149011614, 1073741839],
+            [1073741823, 1.500000014901161, 1610612750],
+        ];
+        if (PHP_INT_SIZE === 8) {
+            $vectors[] = [4611686018427387903, 1.9999999999999998, 9223372036854774782];
+            $vectors[] = [4611686018427387903, 1.9999999850988388, 9223371968135299070];
+            $vectors[] = [4611686018427387903, 1.000000014901161, 4611686087146863614];
+            $vectors[] = [4611686018427387903, 1.0000000149011612, 4611686087146864638];
+            $vectors[] = [4611686018427387903, 1.0000000149011614, 4611686087146865662];
+            $vectors[] = [2310346608908173311, 1.5000000149011614, 3465519947789107712];
+            $vectors[] = [2310346608908173311, 1.5, 3465519913362259966];
+            $vectors[] = [2310346608908173311, 1.0000000000000002, 2310346608908173824];
+        }
+
+        foreach ($vectors as [$initial, $factor, $expected]) {
+            foreach ([$expected - 1, $expected, $expected + 1, PHP_INT_MAX] as $cap) {
+                $backoff = new ExponentialBackoff(1, $cap, $factor);
+                $same(min($cap, $expected), $backoff->nextDelayExact($initial));
+            }
+        }
+    },
 ];

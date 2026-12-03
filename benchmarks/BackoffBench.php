@@ -21,6 +21,9 @@ final class BackoffBench
     private LinearBackoff $linear;
     private ExponentialBackoff $integer;
     private ExponentialBackoff $fractional;
+    private ExponentialBackoff $integerNonBinary;
+    private ExponentialBackoff $longMantissa;
+    private FullJitter $customJitter;
     private JitteredBackoff $jittered;
     private ExponentialBackoff $nearOne;
     private FullJitter $full;
@@ -33,11 +36,54 @@ final class BackoffBench
         $this->linear = new LinearBackoff(100, 50, 30000);
         $this->integer = new ExponentialBackoff(100, 30000);
         $this->fractional = new ExponentialBackoff(100, 30000, 1.25);
+        $this->integerNonBinary = new ExponentialBackoff(100, 30000, 3);
+        $this->longMantissa = new ExponentialBackoff(100, 30000, 1.2);
+        $this->customJitter = new FullJitter(static fn (int $minimum, int $maximum): int => $minimum);
         $this->jittered = new JitteredBackoff($this->integer, new FullJitter(), 30000);
         $this->nearOne = new ExponentialBackoff(1, PHP_INT_MAX, 1.0000000000000002);
         $this->full = new FullJitter();
         $this->equal = new EqualJitter();
         $this->symmetric = new SymmetricJitter(25);
+    }
+
+    public function benchIntegerNonBinary(): void
+    {
+        $this->integerNonBinary->delayFor(5);
+    }
+
+    public function benchLinearSaturated(): void
+    {
+        $this->linear->delayFor(PHP_INT_MAX);
+    }
+
+    public function benchFractionalStep(): void
+    {
+        $this->fractional->nextDelay(100);
+    }
+
+    public function benchExactFractionalStep(): void
+    {
+        $this->fractional->nextDelayExact(100);
+    }
+
+    public function benchExactLongMantissaStep(): void
+    {
+        $this->longMantissa->nextDelayExact(100);
+    }
+
+    public function benchCustomJitter(): void
+    {
+        $this->customJitter->apply(1000, 30000);
+    }
+
+    public function benchLinearConstruction(): void
+    {
+        new LinearBackoff(100, 50, 30000);
+    }
+
+    public function benchExponentialConstruction(): void
+    {
+        new ExponentialBackoff(100, 30000);
     }
 
     public function benchFixed(): void

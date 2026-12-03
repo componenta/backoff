@@ -404,4 +404,27 @@ return [
             $same(PHP_INT_MAX - 1, (new ExponentialBackoff(1, PHP_INT_MAX, 1.0000000000000002))->nextDelayExact(PHP_INT_MAX - 1));
         }
     },
+    'exact step preserves zero with huge factors and exact products at saturation boundaries' => static function (callable $same): void {
+        foreach ([PHP_FLOAT_MAX, (float) PHP_INT_MAX, PHP_INT_MAX - 1] as $factor) {
+            $backoff = new ExponentialBackoff(1, PHP_INT_MAX, $factor);
+            $same(0, $backoff->nextDelayExact(0));
+        }
+        $same(PHP_INT_MAX - 1, (new ExponentialBackoff(1, PHP_INT_MAX, PHP_INT_MAX - 1))->nextDelayExact(1));
+        $same(3, (new ExponentialBackoff(1, 100, 1.5))->nextDelayExact(2));
+        $same(15, (new ExponentialBackoff(1, 15, 2.5))->nextDelayExact(10));
+        $same(20, (new ExponentialBackoff(1, 20, 2.5))->nextDelayExact(10));
+        $same(25, (new ExponentialBackoff(1, 30, 2.5))->nextDelayExact(10));
+
+        // Independent, overflow-free integer oracle for exactly represented
+        // factors. Exercise both odd/even operands and every fractional bit.
+        for ($numerator = 8; $numerator < 32; ++$numerator) {
+            for ($current = 0; $current <= 32; ++$current) {
+                $expected = intdiv($current * $numerator, 8);
+                foreach ([0, max(0, $expected - 1), $expected, $expected + 1, 200] as $cap) {
+                    $backoff = new ExponentialBackoff(1, $cap, $numerator / 8.0);
+                    $same(min($cap, $expected), $backoff->nextDelayExact($current));
+                }
+            }
+        }
+    },
 ];

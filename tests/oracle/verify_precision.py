@@ -1,4 +1,4 @@
-"""Independent approximate-arithmetic checks for represented binary64 factors."""
+"""Independent exact-step and approximate-ordinal checks for binary64 factors."""
 
 import json
 import math
@@ -105,6 +105,32 @@ def verify_precision(php, driver, maximum):
             for _ in range(2000):
                 boundary = (rng.randrange(2**53, 2 * 10**17) // 2048) * 2048
                 pair(rng.choice([1, 2, 7, rng.randrange(1, 10**7)]), rng.choice(factors), boundary)
+
+        if maximum > 2**53:
+            # Exercise all near-one binary64 factors that can remain below
+            # int64 saturation beyond the exact-integer exponent boundary.
+            extended_rng = random.Random(3302)
+            extended_factors = [1 + k * 2.0 ** -52 for k in range(1, 22)]
+            extended_logs = {factor: Decimal.from_float(factor).ln() for factor in extended_factors}
+            for _ in range(3000):
+                factor = extended_rng.choice(extended_factors)
+                log = extended_logs[factor]
+                initial = extended_rng.choice([1, 2, 7, extended_rng.randrange(1, 1000),
+                                              extended_rng.randrange(1, 10**7)])
+                limit = int((Decimal(maximum) / initial).ln() / log)
+                if limit < 2**53 + 1:
+                    initial = 1
+                    limit = int(Decimal(maximum).ln() / log)
+                exponent = extended_rng.randrange(2**53 + 1, limit + 1)
+                block = exponent & ~2047
+                exponent = max(2**53, extended_rng.choice([exponent, block, block - 1, block + 1, 2**53 + 1]))
+                cap = extended_rng.choice([maximum, maximum, extended_rng.randrange(1, maximum + 1)])
+                saturation_log = (Decimal(cap) / initial).ln()
+                pairs.append(len(cases))
+                for current in (exponent, exponent + 1):
+                    growth = log * current
+                    expected = cap if growth >= saturation_log else int(Decimal(initial) * growth.exp())
+                    add('exponential', initial, cap, factor, current + 1, expected)
 
     payload = ''.join(json.dumps(inputs, allow_nan=False) + '\n' for inputs, _, _ in cases)
     result = subprocess.run([php, str(driver)], input=payload, text=True, capture_output=True, timeout=60)

@@ -455,4 +455,24 @@ return [
             }
         }
     },
+    'fractional exponent retains odd low bits immediately above the binary64 integer boundary' => static function (callable $same): void {
+        if (PHP_INT_SIZE !== 8) {
+            $same(1, (new ExponentialBackoff(1, PHP_INT_MAX, 1.0000000000000036))->delayFor(PHP_INT_MAX));
+            return;
+        }
+
+        // 1 + 16 * 2^-52. Losing a single exponent bit here produces
+        // an error larger than the four-ULP tolerance, unlike some vectors
+        // using only the two closest binary64 values above one.
+        $backoff = new ExponentialBackoff(1000, PHP_INT_MAX, 1.0000000000000036);
+        foreach ([
+            [9007199254740993, 78962960182676206],
+            [9007199254740994, 78962960182676487],
+            [9007199254743040, 78962960183250457],
+            [9007199254743042, 78962960183251018],
+        ] as [$ordinal, $expected]) {
+            $same(true, abs($backoff->delayFor($ordinal) - $expected) <= 64);
+            $same(true, $backoff->delayFor($ordinal + 1) >= $backoff->delayFor($ordinal));
+        }
+    },
 ];

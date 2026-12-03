@@ -23,6 +23,7 @@ final class BackoffBench
     private ExponentialBackoff $fractional;
     private ExponentialBackoff $integerNonBinary;
     private ExponentialBackoff $longMantissa;
+    private ExponentialBackoff $wideLongMantissa;
     private FullJitter $customJitter;
     private JitteredBackoff $jittered;
     private ExponentialBackoff $nearOne;
@@ -38,6 +39,7 @@ final class BackoffBench
         $this->fractional = new ExponentialBackoff(100, 30000, 1.25);
         $this->integerNonBinary = new ExponentialBackoff(100, 30000, 3);
         $this->longMantissa = new ExponentialBackoff(100, 30000, 1.2);
+        $this->wideLongMantissa = new ExponentialBackoff(100, PHP_INT_MAX, 1.2);
         $this->customJitter = new FullJitter(static fn (int $minimum, int $maximum): int => $minimum);
         $this->jittered = new JitteredBackoff($this->integer, new FullJitter(), 30000);
         $this->nearOne = new ExponentialBackoff(1, PHP_INT_MAX, 1.0000000000000002);
@@ -69,6 +71,11 @@ final class BackoffBench
     public function benchExactLongMantissaStep(): void
     {
         $this->longMantissa->nextDelayExact(100);
+    }
+
+    public function benchExactMultiLimbStep(): void
+    {
+        $this->wideLongMantissa->nextDelayExact(intdiv(PHP_INT_MAX, 3));
     }
 
     public function benchCustomJitter(): void

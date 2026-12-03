@@ -475,4 +475,27 @@ return [
             $same(true, $backoff->delayFor($ordinal + 1) >= $backoff->delayFor($ordinal));
         }
     },
+    'exact step agrees at the transition from one to multiple delay limbs' => static function (callable $same): void {
+        // Independent rational references for the actual binary64 factors.
+        // Include both short and long numerators, a non-unit integer part,
+        // and a fraction just below the next integer.
+        $vectors = [
+            [1.2, [80530634, 80530635, 80530636, 80530637, 80530639]],
+            [1.0000000149011614, [67108862, 67108863, 67108865, 67108866, 67108867]],
+            [1.9999999999999998, [134217723, 134217725, 134217727, 134217729, 134217731]],
+            [1.25, [83886077, 83886078, 83886080, 83886081, 83886082]],
+            [2.1, [140928610, 140928612, 140928614, 140928616, 140928618]],
+            [1.0000000000000002, [67108862, 67108863, 67108864, 67108865, 67108866]],
+        ];
+        foreach ($vectors as [$factor, $expected]) {
+            $backoff = new ExponentialBackoff(1, PHP_INT_MAX, $factor);
+            foreach ($expected as $index => $delay) {
+                $current = 67108862 + $index;
+                $same($delay, $backoff->nextDelayExact($current));
+                foreach ([$delay - 1, $delay, $delay + 1] as $cap) {
+                    $same(min($cap, $delay), (new ExponentialBackoff(1, $cap, $factor))->nextDelayExact($current));
+                }
+            }
+        }
+    },
 ];

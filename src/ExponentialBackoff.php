@@ -97,6 +97,10 @@ final readonly class ExponentialBackoff implements BackoffInterface
             // product is bounded by initial, even on 32-bit PHP.
             return ($initial >> 26) * (int) $high + (int) floor(($x0 * $high) / $radix);
         }
+        if ($initial <= $mask) {
+            // Single-limb delays need only the low carry and high product.
+            return (int) floor(($initial * $high + floor(($initial * $low) / $radix)) / $radix);
+        }
         $x1 = ($initial >> 26) & $mask;
         $x2 = $initial >> 52;
 

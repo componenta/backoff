@@ -66,3 +66,36 @@ jobs:
           "$wrapper" -r 'if (PHP_INT_SIZE !== 4) { throw new RuntimeException("Expected 32-bit PHP"); }'
           "$wrapper" tests/run.php
           BACKOFF_PHP_BINARY="$wrapper" python3 tests/oracle/verify.py
+
+  test-portability:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04-arm
+            php: '8.5'
+            family: Linux
+            machine: aarch64
+            python: python3
+          - os: windows-2025
+            php: '8.4'
+            family: Windows
+            machine: amd64
+            python: python
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Verify native 64-bit platform
+        env:
+          BACKOFF_EXPECTED_OS: ${{ matrix.family }}
+          BACKOFF_EXPECTED_MACHINE: ${{ matrix.machine }}
+        run: >-
+          php -r "if (PHP_INT_SIZE !== 8 || PHP_OS_FAMILY !== getenv('BACKOFF_EXPECTED_OS') || strtolower(php_uname('m')) !== getenv('BACKOFF_EXPECTED_MACHINE')) { throw new RuntimeException('Unexpected PHP platform'); } echo PHP_VERSION, ' ', PHP_OS_FAMILY, ' ', php_uname('m'), ' ', PHP_INT_SIZE * 8, '-bit', PHP_EOL;"
+      - run: php tests/run.php
+      - run: ${{ matrix.python }} tests/oracle/verify.py

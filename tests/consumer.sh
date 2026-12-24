@@ -10,14 +10,14 @@ trap 'rm -rf -- "$workspace"' EXIT
 php -r '
 echo json_encode([
     "name" => "componenta/backoff-consumer-smoke",
-    "require" => ["componenta/backoff" => "^1.0"],
+    "require" => ["componenta/backoff" => "^1.1.1"],
     "minimum-stability" => "stable",
     "repositories" => [
         [
             "type" => "path",
             "url" => $argv[1],
             "options" => [
-                "versions" => ["componenta/backoff" => "1.0.0"],
+                "versions" => ["componenta/backoff" => "1.1.1"],
                 "symlink" => false,
             ],
         ],
@@ -44,7 +44,7 @@ use Componenta\Backoff\TruncatedSymmetricJitter;
 $upper = static fn (int $minimum, int $maximum): int => $maximum;
 $backoff = new JitteredBackoff(new ExponentialBackoff(100, 1000), new FullJitter($upper), 1000);
 
-if (\Composer\InstalledVersions::getPrettyVersion("componenta/backoff") !== "1.0.0"
+if (\Composer\InstalledVersions::getPrettyVersion("componenta/backoff") !== "1.1.1"
     || $backoff->delayFor(3) !== 400
     || (new ExponentialBackoff(1, 1000, 1.2))->nextDelayExact(10) !== 11
     || (new FixedBackoff(5))->delayFor(1) !== 5

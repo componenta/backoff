@@ -80,7 +80,24 @@ if (class_exists(TruncatedSymmetricJitter::class)) {
 
 $results = [];
 foreach ($scenarios as $name => [$deterministic, $operation]) {
-    $sample = $deterministic ? array_map($operation, range(0, 7)) : null;
+    $sample = null;
+    if ($deterministic) {
+        $sample = array_map($operation, range(0, 7));
+    } else {
+        // Check a complete input cycle without comparing random draws across runs.
+        for ($i = 0; $i < 8; ++$i) {
+            [$minimum, $maximum] = match ($name) {
+                'full-jitter' => [0, 1000 + $i],
+                'equal-jitter' => [500 + intdiv($i, 2), 1000 + $i],
+                // ceil(75% of the input delay), clipped at the configured cap.
+                'symmetric-jitter', 'truncated-jitter' => [intdiv(3 * (30000 - $i) + 3, 4), 30000],
+            };
+            $delay = $operation($i);
+            if ($delay < $minimum || $delay > $maximum) {
+                throw new RuntimeException("$name input $i produced $delay outside [$minimum, $maximum].");
+            }
+        }
+    }
     $sink = 0;
     for ($i = 0; $i < 2000; ++$i) {
         $sink ^= $operation($i);

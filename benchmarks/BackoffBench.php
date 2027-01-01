@@ -49,6 +49,22 @@ final class BackoffBench
         $this->equal = new EqualJitter();
         $this->symmetric = new SymmetricJitter(25);
         $this->truncated = new TruncatedSymmetricJitter(25);
+
+        // Attempt five has an unjittered delay of 100 * 2^4 milliseconds.
+        foreach ([
+            'benchFullJitterOnly' => [0, 1000],
+            'benchEqualJitter' => [500, 1000],
+            'benchSymmetricJitterAtCap' => [22500, 30000],
+            'benchTruncatedSymmetricJitterAtCap' => [22500, 30000],
+            'benchFullJitter' => [0, 1600],
+        ] as $subject => [$minimum, $maximum]) {
+            for ($sample = 0; $sample < 8; ++$sample) {
+                $delay = $this->$subject();
+                if ($delay < $minimum || $delay > $maximum) {
+                    throw new \RuntimeException("$subject produced $delay outside [$minimum, $maximum].");
+                }
+            }
+        }
     }
 
     public function benchIntegerNonBinary(): void
@@ -136,28 +152,28 @@ final class BackoffBench
         $this->nearOne->delayFor(PHP_INT_SIZE === 8 ? 36028797018963983 : PHP_INT_MAX);
     }
 
-    public function benchFullJitterOnly(): void
+    public function benchFullJitterOnly(): int
     {
-        $this->full->apply(1000, 30000);
+        return $this->full->apply(1000, 30000);
     }
 
-    public function benchEqualJitter(): void
+    public function benchEqualJitter(): int
     {
-        $this->equal->apply(1000, 30000);
+        return $this->equal->apply(1000, 30000);
     }
 
-    public function benchSymmetricJitterAtCap(): void
+    public function benchSymmetricJitterAtCap(): int
     {
-        $this->symmetric->apply(30000, 30000);
+        return $this->symmetric->apply(30000, 30000);
     }
 
-    public function benchTruncatedSymmetricJitterAtCap(): void
+    public function benchTruncatedSymmetricJitterAtCap(): int
     {
-        $this->truncated->apply(30000, 30000);
+        return $this->truncated->apply(30000, 30000);
     }
 
-    public function benchFullJitter(): void
+    public function benchFullJitter(): int
     {
-        $this->jittered->delayFor(5);
+        return $this->jittered->delayFor(5);
     }
 }
